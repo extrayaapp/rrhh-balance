@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta name="app-version" content="2026-12-08-v40">
+<meta name="app-version" content="2026-12-10-v41">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RRHH Balance C14</title>
@@ -1868,19 +1868,25 @@ function rQList(){
      ${ns.map(n=>`<div class="ci" style="margin-top:3px">${esc(novTxt(n).join(' · ')||'—')} <span class="muted">· ${esc(n.porNombre||'')} ${hm(n.creado)}</span>
        ${puedoN(n)?`<button type="button" class="lnk" data-qed="${esc(n.id)}" style="margin-left:6px">${qEdit===n.id?'Cerrar':'Editar'}</button> <button type="button" class="lnk" data-qdel="${esc(n.id)}" style="color:var(--bad)">Quitar</button>`:''}
        ${qEdit===n.id?qEditForm(n):''}</div>`).join('')}</div></div></div>`).join('')}`}
-function qEditForm(it){const e=it.estado||'presente',EE=EST.filter(([k])=>!RANGO.includes(k)||k===e),n=k=>esc(it[k]??'');
+const qTipoDe=n=>{if(n.estado&&n.estado!=='presente')return n.estado;if(n.llegada)return'tarde';if(n.salida||n.retiro)return'retiro';for(const k of HORAS_Q)if(n[k])return k;if(n.cubre)return'cubre';if(n.obs)return'obs';return'nota'};
+const qTiposDe=n=>{const t=[];if(n.estado&&n.estado!=='presente')t.push(n.estado);if(n.llegada)t.push('tarde');if(n.salida||n.retiro)t.push('retiro');for(const k of HORAS_Q)if(n[k])t.push(k);if(n.cubre)t.push('cubre');if(n.obs)t.push('obs');return t};
+const QE_EXCL=['sancion','cert_bps','cert_bse','licencia','lluvia'];
+function qEditForm(it){const t=qTipoDe(it),n=k=>esc(it[k]??''),varios=qTiposDe(it).length>1;
+  if(RANGO.includes(t))return `<div class="small muted" style="margin:8px 0 10px">${esc(EL[t]||t)}: se modifica o anula en <b>Parte del día</b> (certificaciones y licencias en curso)${t==='suspension'?' o en <b>Sanciones</b>':''}.</div>`;
+  const grupos=QT.map(([g,xs])=>[g,xs.filter(([k])=>!QE_EXCL.includes(k)||k===t)]).filter(([,xs])=>xs.length);
+  const sh=(ks)=>`data-qfor="${ks.join(' ')}"${ks.includes(t)?'':' hidden'}`,hv=HORAS_Q.includes(t)?n(t):'';
   return `<form class="f mini" data-qform="${esc(it.id)}" style="margin:8px 0 10px">
-   <label>Asistencia<select name="estado">${EE.map(([k,t])=>`<option value="${k}"${k===e?' selected':''}>${t}</option>`).join('')}</select></label>
-   <label>Días de aviso (FCA)<input name="aviso" inputmode="numeric" value="${n('aviso')}"></label>
-   <label>Hora de llegada<input type="time" name="llegada" value="${n('llegada')}"></label>
-   <label>Hora de salida<input type="time" name="salida" value="${n('salida')}"></label>
-   ${HK.map(([k,t])=>`<label>${t} (h)<input name="${k}" inputmode="decimal" value="${n(k)}"></label>`).join('')}
-   <label>Diferencial (h)<input name="difHoras" inputmode="decimal" value="${n('difHoras')}"></label>
-   <label>Categoría que cubre<select name="difCat">${opt(catsJ(),it.difCat||'','—')}</select></label>
-   <label>Suplencia: cubre a<select name="cubre">${opt(otrosQ(it.personaId),it.cubre||'','Nadie')}</select></label>
-   <label>Motivo<input name="motivo" value="${n('motivo')}"></label>
-   <label style="grid-column:1/-1">Observación (sanción)<input name="obs" value="${n('obs')}"></label>
+   <label style="grid-column:1/-1">Novedad<select name="tipo"><option value="presente">Presente (quitar la novedad)</option>${grupos.map(([g,xs])=>`<optgroup label="${esc(g)}">${xs.map(([k,tx])=>`<option value="${k}"${k===t?' selected':''}>${esc(tx)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+   <label ${sh(['fca'])}>Días de aviso<input name="aviso" inputmode="numeric" value="${n('aviso')}"></label>
+   <label ${sh(['tarde'])}>Hora de llegada<input type="time" name="llegada" value="${n('llegada')}"></label>
+   <label ${sh(['retiro'])}>Hora de salida<input type="time" name="salida" value="${n('salida')}"></label>
+   <label ${sh(HORAS_Q)}>Cantidad de horas<input name="horas" inputmode="decimal" value="${hv}"></label>
+   <label ${sh(['difHoras'])}>Categoría que cubre<select name="difCat">${opt(catsJ(),it.difCat||'','—')}</select></label>
+   <label ${sh(['cubre'])}>Cubre a<select name="cubre">${opt(otrosQ(it.personaId),it.cubre||'','Elegí')}</select></label>
+   <label ${sh(['fca','fsa','cumple','tarde','retiro','lluvia'])} style="grid-column:1/-1">Motivo<input name="motivo" value="${n('motivo')}"></label>
+   <label ${sh(['obs'])} style="grid-column:1/-1">Observación<input name="obs" value="${n('obs')}"></label>
    <label style="grid-column:1/-1">Nota<input name="nota" value="${n('nota')}"></label>
+   ${varios?`<p class="small muted" style="grid-column:1/-1;margin:0">Esta novedad tenía varias cosas juntas (${qTiposDe(it).map(k=>esc(QTL[k]||k)).join(', ')}). Al guardar queda solo la que elegiste arriba.</p>`:''}
    <div style="grid-column:1/-1"><button type="submit" class="btn p sm">Guardar cambios</button></div></form>`}
 async function qNueva(pid,campos,f){const p=per(pid);const id=`${f}_${pid}_${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`;
   await db.collection('novedades').doc(id).set({...campos,fecha:f,personaId:pid,cuadrillaId:p.cuadrillaId,area:p.area,por:me.id,porNombre:me.nombre||'',creado:new Date().toISOString()})}
@@ -1913,11 +1919,17 @@ $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!pued
     $('#qp').value='';$('#qm').value='';$('#qn').value='';rQExtra();$('#qp').focus();
   }catch(err){toast('No se pudo guardar: '+(err?.message||err?.code||'error'))}
   b.disabled=false});
-$('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-qform]');if(!f||!db)return;e.preventDefault();const id=f.dataset.qform,n0=QN.find(x=>x.id===id),v=n=>f.elements[n].value.trim();if(!n0)return;
-  const it={...n0};delete it.id;const est=v('estado');if(est==='presente')delete it.estado;else it.estado=est;
-  for(const k of ['aviso',...HK.map(h=>h[0]),'difHoras']){const x=num(v(k));if(x==null||x===0)delete it[k];else it[k]=x}
-  for(const k of ['llegada','salida','difCat','cubre','motivo','obs','nota']){if(v(k))it[k]=v(k);else delete it[k]}
-  delete it.tardeMin;delete it.retiro;if(!it.difHoras)delete it.difCat;if(it.estado!=='fca')delete it.aviso;
+$('#qlist').addEventListener('change',e=>{const sel=e.target.closest('[data-qform] select[name=tipo]');if(!sel)return;const f=sel.closest('form');f.querySelectorAll('[data-qfor]').forEach(x=>x.hidden=!x.dataset.qfor.split(' ').includes(sel.value))});
+$('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-qform]');if(!f||!db)return;e.preventDefault();const id=f.dataset.qform,n0=QN.find(x=>x.id===id),v=n=>(f.elements[n]?.value||'').trim();if(!n0)return;
+  const t=v('tipo'),it={};for(const k of ['fecha','personaId','cuadrillaId','area','por','porNombre','creado'])if(n0[k]!=null)it[k]=n0[k];
+  if(['fca','fsa','cumple','lluvia'].includes(t)){it.estado=t;if(v('motivo'))it.motivo=v('motivo');if(t==='fca'&&v('aviso')!=='')it.aviso=num(v('aviso'))}
+  else if(t==='tarde'){if(!v('llegada'))return toast('Poné la hora de llegada');it.llegada=v('llegada');if(v('motivo'))it.motivo=v('motivo')}
+  else if(t==='retiro'){if(!v('salida'))return toast('Poné la hora de salida');it.salida=v('salida');if(v('motivo'))it.motivo=v('motivo')}
+  else if(HORAS_Q.includes(t)){const h=num(v('horas'));if(!h)return toast('Poné la cantidad de horas');it[t]=h;if(t==='difHoras'){if(!v('difCat'))return toast('Elegí la categoría que cubre');it.difCat=v('difCat')}}
+  else if(t==='cubre'){if(!v('cubre'))return toast('Elegí a quién cubre');it.cubre=v('cubre')}
+  else if(t==='obs'){if(v('obs'))it.obs=v('obs')}
+  if(v('nota'))it.nota=v('nota');
+  if(t==='presente'&&!it.nota){try{await db.collection('novedades').doc(id).delete();qEdit=null;avisoCerrado(n0.fecha);toast('Novedad quitada: queda presente')}catch{toast('No se pudo quitar')}return}
   it.editado=new Date().toISOString();it.editadoPor=me.nombre||'';
   try{await db.collection('novedades').doc(id).set(it);qEdit=null;avisoCerrado(it.fecha);toast('Novedad actualizada')}catch(err){toast('No se pudo guardar: solo la puede cambiar quien la cargó')}});
 $('#qlist').addEventListener('click',async e=>{const ed=e.target.closest('[data-qed]');if(ed){qEdit=qEdit===ed.dataset.qed?null:ed.dataset.qed;rQList();return}
