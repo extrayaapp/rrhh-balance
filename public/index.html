@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta name="app-version" content="2026-12-10-v41">
+<meta name="app-version" content="2026-12-11-v42">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RRHH Balance C14</title>
@@ -1719,13 +1719,14 @@ async function genOI(t){
     const cu=$('#icu').value,pe=$('#ipe').value,T=FTIPOS,hoy=iso(today()),h2=h<hoy?h:hoy,list=await partesRango(d,h2),gente=P.filter(p=>(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)),G_={};
     const add=(p,x)=>(G_[p.id]??={p,L:[]}).L.push(x);
     for(const x of list)for(const[pid,it]of Object.entries(x.items||{})){const p=per(pid);if(!p||!gente.includes(p))continue;
+      if(it.estado==='cumple'&&T.has('cumple'))add(p,{f:x.fecha,tipo:'cumple',dias:0,det:[it.motivo,it.nota].filter(Boolean).join(' · '),por:it.porNombre||''});
       if(['fca','fsa'].includes(it.estado)&&T.has(it.estado)&&!ausDe(pid,x.fecha))add(p,{f:x.fecha,tipo:it.estado,dias:1,det:[it.aviso!=null&&it.estado==='fca'?`avisó ${it.aviso} d antes`:'',it.motivo].filter(Boolean).join(' · '),por:it.porNombre||''});
       if(T.has('tarde')){if(it.llegada||+it.tardeMin)add(p,{f:x.fecha,tipo:'tarde',dias:0,det:[it.llegada?`llegó ${it.llegada}`:`${it.tardeMin} min tarde`,it.motivo,it.nota].filter(Boolean).join(' · '),por:it.porNombre||''});if(it.salida||+it.retiro)add(p,{f:x.fecha,tipo:'retiro',dias:0,det:[it.salida?`se retiró ${it.salida}`:`retiro ${it.retiro} h`,it.motivo,it.nota].filter(Boolean).join(' · '),por:it.porNombre||''})}}
     for(const a of A){const p=per(a.personaId);if(!p||!gente.includes(p))continue;const ce=String(a.tipo).startsWith('cert'),k=ce?'cert':a.tipo;if(!T.has(k))continue;
       const fin=a.alta?masD(a.alta,-1):(a.hasta||h2);if(a.desde>h2||fin<d)continue;const i0=a.desde<d?d:a.desde,i1=fin>h2?h2:fin;let n=0;for(let x=i0;x<=i1;x=masD(x,1))if(trabaja(p,x)&&!feriado(x))n++;
       add(p,{f:a.desde,hasta:a.alta?masD(a.alta,-1):a.hasta,tipo:a.tipo,dias:n,det:[a.dias&&a.tipo!=='licencia'?a.dias+' días':'',a.motivo,a.alta?'alta '+fd(a.alta):ce?'sin alta todavía':''].filter(Boolean).join(' · '),por:a.porNombre||''})}
     const R=Object.values(G_).map(g=>({...g,L:g.L.sort((a,b)=>a.f.localeCompare(b.f)),n:g.L.filter(x=>x.dias).reduce((t,x)=>t+x.dias,0)})).sort((a,b)=>b.n-a.n||b.L.length-a.L.length||(a.p.apellidos||'').localeCompare(b.p.apellidos||''));
-    const TN={fca:'FCA',fsa:'FSA',cert_bps:'Certificado BPS',cert_bse:'Certificado BSE',suspension:'Suspensión',licencia:'Licencia',tarde:'Llegada tarde',retiro:'Retiro anticipado'},TC={fca:'w',fsa:'b',cert_bps:'',cert_bse:'',suspension:'b',licencia:'f',tarde:'',retiro:''};
+    const TN={fca:'FCA',fsa:'FSA',cert_bps:'Certificado BPS',cert_bse:'Certificado BSE',suspension:'Suspensión',licencia:'Licencia',tarde:'Llegada tarde',retiro:'Retiro anticipado',cumple:'Cumpleaños (día libre)'},TC={cumple:'f',fca:'w',fsa:'b',cert_bps:'',cert_bse:'',suspension:'b',licencia:'f',tarde:'',retiro:''};
     FALTAS={R,d,h:h2,TN};
     html=`<div class="bar" style="margin:0 0 12px;flex-wrap:wrap;gap:6px 14px">${FTOP.map(([k,t])=>`<label class="chk"><input type="checkbox" data-ft="${k}"${T.has(k)?' checked':''}> ${t}</label>`).join('')}<button type="button" class="btn sm" id="fpdf" style="margin-left:auto">Descargar PDF</button></div>
       <p class="small muted" style="margin:0 0 10px">Del ${fd(d)} al ${fd(h2)}${cu?' · cuadrilla '+esc(cuad(cu)?.nombre||''):''}${pe?' · '+esc(full(per(pe))):''} · ${R.length} ${R.length===1?'persona':'personas'} · ${R.reduce((t,r)=>t+r.n,0)} días de ausencia</p>
@@ -2418,8 +2419,8 @@ async function pdfSancion(x){const p=per(x.personaId);if(!p)return;
   catch(e){toast('No se pudo generar el PDF')}}
 
 
-const FTOP=[['fca','FCA'],['fsa','FSA'],['cert','Certificados'],['suspension','Suspensiones'],['tarde','Llegadas tarde y retiros'],['licencia','Licencias']];
-let FTIPOS=new Set(['fca','fsa','cert','suspension']),FALTAS=null;
+const FTOP=[['fca','FCA'],['fsa','FSA'],['cert','Certificados'],['suspension','Suspensiones'],['tarde','Llegadas tarde y retiros'],['licencia','Licencias'],['cumple','Día libre por cumpleaños']];
+let FTIPOS=new Set(['fca','fsa','cert','suspension','cumple']),FALTAS=null;
 $('#oires').addEventListener('change',e=>{const k=e.target.dataset?.ft;if(!k)return;e.target.checked?FTIPOS.add(k):FTIPOS.delete(k);genOI('faltas')});
 $('#oires').addEventListener('click',async e=>{if(e.target.id!=='fpdf'||!FALTAS)return;const b=e.target;b.disabled=true;
   try{const{jsPDF}=await cargarJsPDF(),doc=new jsPDF({unit:'mm',format:'a4'}),L=16,W=178;let y=18;const{R,d,h,TN}=FALTAS;
