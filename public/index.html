@@ -235,6 +235,30 @@ input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-an
 td .btn.sm{margin:2px 0}
 #oitabs button[aria-selected=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
 body.nocost .costo{display:none!important}
+/* agenda */
+.agw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.agd{background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:8px;min-height:140px}
+.agd.hoy{box-shadow:0 0 0 2px var(--sage)}
+.agd h4{margin:0 0 4px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.agd h4 .lnk{font-weight:700;color:var(--ink);padding:4px 2px}
+.agmas{border:0;background:none;color:var(--mut);font:700 18px/1 Manrope,system-ui,sans-serif;width:30px;height:30px;border-radius:8px;cursor:pointer}.agmas:hover{background:var(--soft);color:var(--ink)}
+.agi{display:flex;gap:6px;align-items:flex-start;width:100%;text-align:left;background:var(--soft);border:0;border-radius:8px;padding:6px 7px;margin:4px 0;font:600 13px/1.35 Manrope,system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.agi.ev{background:var(--g2)}.agi small{color:var(--mut);font-weight:500}
+.agi.ok .agt,.agml.ok,.agrow.ok .agrb b{text-decoration:line-through;opacity:.55}
+.agt{min-width:0;overflow-wrap:anywhere}
+.pdot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 8px;margin-top:5px}
+.pdot.urgente{background:#d9534f}.pdot.media{background:#e0b23a}.pdot.baja{background:#6fae7f}
+.evm{color:var(--g);font-size:10px;line-height:18px;flex:0 0 auto}
+.agrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.agrow input[type=checkbox]{width:22px;min-height:22px;margin-top:2px;flex:0 0 22px}
+.agrb{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;padding:0;font:15px Manrope,system-ui,sans-serif;color:var(--ink);cursor:pointer;min-width:0}
+.agm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.agmh{font-size:12.5px;color:var(--mut);font-weight:600;padding:4px}
+.agmc{display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left;min-height:92px;background:var(--card);border:0;box-shadow:var(--sh);border-radius:10px;padding:6px;cursor:pointer;font:12px Manrope,system-ui,sans-serif;color:var(--ink);min-width:0}
+.agmc.fuera{opacity:.45}.agmc.hoy{box-shadow:0 0 0 2px var(--sage)}
+.agmn{font-weight:700;font-size:13px}
+.agml{display:flex;gap:4px;align-items:flex-start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agml .pdot{margin-top:4px}
+@media(max-width:860px){.agw{grid-template-columns:1fr}.agd{min-height:0}.agmc{min-height:58px}.agml{font-size:0;gap:2px}.agml .pdot,.agml .evm{font-size:10px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?.dataset.t||h?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -255,6 +279,7 @@ body.nocost .costo{display:none!important}
   <nav role="tablist">
     <button role="tab" data-t="inicio" aria-selected="false" hidden><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Inicio<span class="badge" hidden></span></button>
     <button role="tab" data-t="parte" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2.5"/><path d="M8 2.5v3M16 2.5v3M4 9.5h16M8.5 14l2.2 2.2L15.5 13"/></svg>Parte del día</button>
+    <button role="tab" data-t="agenda" aria-selected="false" hidden><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3.5 9.5h17M8 13.5h3M8 17h6"/></svg>Agenda</button>
     <button role="tab" data-t="balance" aria-selected="false" hidden><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Balance</button>
     <button role="tab" data-t="informes" aria-selected="false" hidden><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Informes</button>
     <button role="tab" data-t="personal" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>Personal</button>
@@ -293,6 +318,18 @@ body.nocost .costo{display:none!important}
     <p class="small muted" id="pcnt"></p>
     <div class="card" id="paus" style="margin-top:22px"></div></div>
     <div id="pmesv" hidden></div>
+  </section>
+
+  <section class="sec" id="s-agenda">
+    <div class="bar">
+      <span class="gzoom" id="agvista"><button type="button" data-v="semana" aria-pressed="true">Semana</button><button type="button" data-v="dia" aria-pressed="false">Día</button><button type="button" data-v="mes" aria-pressed="false">Mes</button></span>
+      <button type="button" class="btn" id="agprev" aria-label="Anterior">‹</button>
+      <b id="agper" style="align-self:center;min-width:150px;text-align:center;font-size:17px"></b>
+      <button type="button" class="btn" id="agnext" aria-label="Siguiente">›</button>
+      <button type="button" class="btn" id="aghoy">Hoy</button>
+      <button type="button" class="btn p" id="agnuevo">+ Nuevo</button>
+    </div>
+    <div id="agbox"><p class="note">Cargando…</p></div>
   </section>
 
   <section class="sec" id="s-inicio">
@@ -446,6 +483,7 @@ body.nocost .costo{display:none!important}
 </div></div>
 
 <div class="drawer" id="dr" aria-hidden="true"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="fh"><form id="ficha"></form></div></div>
+<div class="drawer" id="agdr" aria-hidden="true"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="agh"><form id="agform" novalidate></form></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -1011,10 +1049,11 @@ const PERMS=[['ver_novedades','Ver novedades y parte del día'],['cargar','Carga
   ['ver_personal','Ver personal y cuadrillas'],['editar_personal','Editar personal, cuadrillas y orden IDM'],['ver_costos','Ver valores hora, sueldos y costos'],['ver_balance','Ver balance'],
   ['gastos','Cargar ingreso, adicionales, insumos y combustible'],['informes','Ver informes y exportar'],['cierre','Cierre de período y presentismo'],['usuarios','Administrar usuarios de sus áreas'],['registro','Ver registro de movimientos'],
   ['solo_cuadrilla','Carga solo a su propia cuadrilla'],['ver_licencias','Ver licencias y cronograma'],['cargar_licencias','Cargar y modificar licencias'],['ver_sanciones','Ver sanciones'],['cargar_sanciones','Registrar y anular sanciones'],
-  ['ver_historial','Ver historial de personal'],['informe_mensual','Hacer el informe mensual (tareas y fotos)'],['bajas','Dar de baja y ver liquidaciones'],['borrar_personal','Borrar personas']];
+  ['ver_historial','Ver historial de personal'],['informe_mensual','Hacer el informe mensual (tareas y fotos)'],['bajas','Dar de baja y ver liquidaciones'],['borrar_personal','Borrar personas'],
+  ['agenda','Usar la agenda'],['agenda_area','Ver todo lo de la agenda de su área'],['agenda_novedades','Ver las novedades en la agenda']];
 const PGRUPOS=[['Novedades y carga',['ver_novedades','cargar','editar_propias','editar_otros','solo_cuadrilla']],['Personal',['ver_personal','editar_personal','ver_historial','bajas','borrar_personal']],
-  ['Licencias y sanciones',['ver_licencias','cargar_licencias','ver_sanciones','cargar_sanciones']],['Dinero',['ver_costos','ver_balance','gastos','cierre']],['Informes y administración',['informes','informe_mensual','usuarios','registro']]];
-const PDEF={general:['ver_novedades','cargar','editar_propias','ver_personal','informes','ver_licencias','cargar_licencias','ver_sanciones','cargar_sanciones','ver_historial'],capataz:['ver_novedades','cargar','editar_propias','ver_personal','ver_licencias','ver_sanciones','cargar_sanciones','solo_cuadrilla'],comun:['ver_novedades','cargar','editar_propias'],consulta:['ver_novedades','ver_personal','ver_costos','ver_balance','informes','ver_licencias','ver_sanciones','ver_historial']};
+  ['Licencias y sanciones',['ver_licencias','cargar_licencias','ver_sanciones','cargar_sanciones']],['Dinero',['ver_costos','ver_balance','gastos','cierre']],['Informes y administración',['informes','informe_mensual','usuarios','registro']],['Agenda',['agenda','agenda_area','agenda_novedades']]];
+const PDEF={general:['ver_novedades','cargar','editar_propias','ver_personal','informes','ver_licencias','cargar_licencias','ver_sanciones','cargar_sanciones','ver_historial','agenda'],capataz:['ver_novedades','cargar','editar_propias','ver_personal','ver_licencias','ver_sanciones','cargar_sanciones','solo_cuadrilla','agenda'],comun:['ver_novedades','cargar','editar_propias','agenda'],consulta:['ver_novedades','ver_personal','ver_costos','ver_balance','informes','ver_licencias','ver_sanciones','ver_historial']};
 /* fábrica < lo tildado en el rol (Configuración > Usuarios > Permisos por rol) < lo tildado en la persona */
 const fabP=(rol,k)=>rol==='superadmin'||(rol==='admin'?k!=='solo_cuadrilla':(PDEF[rol]||[]).includes(k));
 const rolP=(rol,k)=>{const r=(G0||G)?.rolesPermisos?.[rol];return r&&k in r?!!r[k]:fabP(rol,k)};
@@ -2583,15 +2622,124 @@ $('#hcsv').addEventListener('click',()=>{if(!histRows.length)return toast('No ha
     ...histRows.map(({p,c})=>{const l=p.liquidacion||{};return[q(full(p)),q(p.ci),q(cat(p.categoriaId)?.nombre||''),q(p.ingreso),q(p.bajaFecha),q(tiempoTxt(p.ingreso,p.bajaFecha)),q(motNom(p.bajaMotivo)),q(p.bajaNota),c.fca,c.fsa,c.cert,c.lic,c.susp,c.obs,c.pierde,...(puede('ver_costos')?[l.ipd,l.rec,l.ag,l.lic,l.sv,l.otro,l.total]:['','','','','','','']).map(n)].join(';')})];
   guardar(`Historial de personal ${hoyI()}.csv`,'﻿'+L.join('\r\n'))});
 
+/* ---------- AGENDA (v42 §3) ---------- */
+const AGPRI=[['urgente','Urgente'],['media','Media'],['baja','Sin urgencia']];
+const AGDS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+let AGV='semana',AGF=hoyI(),AGI=[],AGU=null,agCanal=null,agTmr=null,agCur=null;
+const agLunes=s=>{const d=pd(s),w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return iso(d)};
+const agRango=()=>{if(AGV==='dia')return[AGF,AGF];if(AGV==='semana'){const a=agLunes(AGF);return[a,masD(a,6)]}
+  const d=pd(AGF),a=new Date(d.getFullYear(),d.getMonth(),1),b=new Date(d.getFullYear(),d.getMonth()+1,0);return[agLunes(iso(a)),masD(agLunes(iso(b)),6)]};
+const agMias=()=>AGI.filter(x=>x.creado_por===me.id||x.responsable===me.id);
+const agUsr=id=>(AGU||[]).find(u=>u.user_id===id);
+const agNom=id=>id===me.id?'Yo':(agUsr(id)?.nombre||'Otro usuario');
+const agHecha=(x,f)=>x.tipo==='tarea'&&(x.repeticion&&x.repeticion!=='no'?(x.hechas||[]).includes(f):x.estado==='hecha');
+/* días en que cae un ítem dentro del rango (la repetición se ve desde la etapa 2.6) */
+function agDias(x,a,b){if(!x.repeticion||x.repeticion==='no')return x.fecha>=a&&x.fecha<=b?[x.fecha]:[];
+  const out=[],fin=[b,x.repetir_hasta||b].sort()[0];let f=x.fecha,k=0;const d0=pd(x.fecha);
+  while(f<=fin&&k<800){if(f>=a)out.push(f);k++;
+    if(x.repeticion==='diaria')f=masD(f,1);else if(x.repeticion==='semanal')f=masD(f,7);
+    else{const m=new Date(d0.getFullYear(),d0.getMonth()+k,1),u=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();f=iso(new Date(m.getFullYear(),m.getMonth(),Math.min(d0.getDate(),u)))}}
+  return out}
+function agPorDia(a,b){const m={};for(const x of agMias())for(const f of agDias(x,a,b))(m[f]??=[]).push(x);
+  for(const k in m)m[k].sort((p,q)=>(p.hora||'99').localeCompare(q.hora||'99')||p.titulo.localeCompare(q.titulo));return m}
+async function cargarAg(){const sb=SBc();if(!sb||!me.id)return;const[a,b]=agRango();
+  if(!AGU){const{data}=await sb.rpc('agenda_usuarios');AGU=data||[]}
+  const{data,error}=await sb.from('agenda').select('*').lte('fecha',b).or(`repeticion.neq.no,fecha.gte.${a}`);
+  if(error){$('#agbox').innerHTML=`<p class="empty">No se pudo leer la agenda.</p>`;return}
+  AGI=data||[];rAg();subAg()}
+function subAg(){const sb=SBc();if(!sb||agCanal)return;
+  agCanal=sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda'},()=>{clearTimeout(agTmr);agTmr=setTimeout(()=>{if($('#s-agenda').classList.contains('on'))cargarAg()},200)}).subscribe()}
+const agChip=(x,f)=>{const ok=agHecha(x,f);return `<button type="button" class="agi${x.tipo==='evento'?' ev':''}${ok?' ok':''}" data-agi="${esc(x.id)}" data-f="${f}">
+  ${x.tipo==='tarea'?`<span class="pdot ${esc(x.prioridad)}" title="Prioridad ${esc(AGPRI.find(p=>p[0]===x.prioridad)?.[1]||'')}"></span>`:'<span class="evm" aria-hidden="true">◆</span>'}
+  <span class="agt">${x.hora?`<b>${x.hora.slice(0,5)}</b> `:''}${esc(x.titulo)}${x.tipo==='tarea'&&x.responsable&&x.responsable!==me.id?`<small> · ${esc(agNom(x.responsable))}</small>`:''}${x.tipo==='tarea'&&x.creado_por!==me.id?`<small> · de ${esc(agNom(x.creado_por))}</small>`:''}</span></button>`};
+function rAg(){const box=$('#agbox');if(!box)return;const[a,b]=agRango(),m=agPorDia(a,b),hoy=hoyI();
+  $$('#agvista button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===AGV));
+  const d=pd(AGF);
+  $('#agper').textContent=AGV==='dia'?d.toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'}):AGV==='mes'?d.toLocaleDateString('es-UY',{month:'long',year:'numeric'}):`${fd(a).slice(0,5)} al ${fd(b).slice(0,5)}`;
+  if(AGV==='semana'){box.innerHTML=`<div class="agw">${[0,1,2,3,4,5,6].map(i=>{const f=masD(a,i),it=m[f]||[];
+      return `<div class="agd${f===hoy?' hoy':''}"><h4><button type="button" class="lnk" data-agdia="${f}">${AGDS[i]} ${pd(f).getDate()}</button><button type="button" class="agmas" data-agnew="${f}" aria-label="Agregar el ${fd(f)}">+</button></h4>${it.map(x=>agChip(x,f)).join('')||'<p class="muted small" style="margin:4px 0">Libre</p>'}</div>`}).join('')}</div>`}
+  else if(AGV==='dia'){const it=m[AGF]||[];
+    box.innerHTML=`<div class="card">${it.map(x=>{const ok=agHecha(x,AGF),puedeCerrar=x.tipo==='tarea';
+      return `<div class="agrow${ok?' ok':''}">${puedeCerrar?`<input type="checkbox" data-agok="${esc(x.id)}" data-f="${AGF}"${ok?' checked':''} aria-label="Marcar hecha">`:'<span class="evm" aria-hidden="true">◆</span>'}
+        <button type="button" class="agrb" data-agi="${esc(x.id)}" data-f="${AGF}"><b>${x.hora?x.hora.slice(0,5)+' · ':''}${esc(x.titulo)}</b>
+        <span class="muted small">${[x.tipo==='tarea'?'Tarea'+(x.responsable?' de '+agNom(x.responsable):''):'Evento',x.lugar,x.tipo==='tarea'&&x.creado_por!==me.id?'te la asignó '+agNom(x.creado_por):'',(window.__MIS_AREAS||[]).length>1?areaNom(x.area):''].filter(Boolean).map(esc).join(' · ')}</span>
+        ${x.nota?`<span class="small">${esc(x.nota)}</span>`:''}</button>${x.tipo==='tarea'?`<span class="pdot ${esc(x.prioridad)}" aria-hidden="true"></span>`:''}</div>`}).join('')||'<p class="empty">No tenés nada para este día.</p>'}
+      <button type="button" class="btn" data-agnew="${AGF}" style="margin-top:12px">+ Agregar a este día</button></div>`}
+  else{const mes=d.getMonth();let h=AGDS.map(x=>`<div class="agmh">${x}</div>`).join('');
+    for(let f=a;f<=b;f=masD(f,1)){const it=m[f]||[],fuera=pd(f).getMonth()!==mes;
+      h+=`<button type="button" class="agmc${fuera?' fuera':''}${f===hoy?' hoy':''}" data-agdia="${f}"><span class="agmn">${pd(f).getDate()}</span>${it.slice(0,3).map(x=>`<span class="agml${agHecha(x,f)?' ok':''}">${x.tipo==='tarea'?`<span class="pdot ${esc(x.prioridad)}"></span>`:'<span class="evm">◆</span>'}${esc(x.titulo)}</span>`).join('')}${it.length>3?`<span class="muted small">+${it.length-3} más</span>`:''}</button>`}
+    box.innerHTML=`<div class="agm">${h}</div>`}
+  lockAg()}
+const lockAg=()=>{};
+function agMover(n){const d=pd(AGF);if(AGV==='dia')d.setDate(d.getDate()+n);else if(AGV==='semana')d.setDate(d.getDate()+7*n);else{d.setDate(1);d.setMonth(d.getMonth()+n)}AGF=iso(d);cargarAg()}
+/* ---- editor de tarea o evento ---- */
+const agAreas=()=>{const mis=window.__MIS_AREAS||[];return AREA&&AREA!=='*'?[AREA,...mis.filter(a=>a!==AREA)]:mis};
+function abrirAg(x,f){agCur=x?{...x}:{tipo:'tarea',titulo:'',fecha:f||AGF,hora:null,lugar:'',responsable:me.id,prioridad:'media',area:agAreas()[0]||'',nota:'',persona_id:null,cuadrilla_id:null,repeticion:'no',aviso:'1d'};
+  agCur._dia=f||agCur.fecha;rAgForm();$('#agdr').classList.add('on');$('#agdr').setAttribute('aria-hidden','false');setTimeout(()=>$('#agform [name=titulo]')?.focus(),50)}
+function cerrarAg(){$('#agdr').classList.remove('on');$('#agdr').setAttribute('aria-hidden','true');agCur=null}
+function rAgForm(){const x=agCur,nuevo=!x.id,duenio=nuevo||x.creado_por===me.id||isSuper(),resp=!nuevo&&x.responsable===me.id,
+    ro=duenio?'':' disabled',areas=agAreas(),usr=(AGU||[]).filter(u=>u.rol==='superadmin'||(u.areas||[]).includes(x.area)||u.user_id===me.id),
+    pers=x.area===AREA?P.filter(p=>activa(p)):[],cus=x.area===AREA?C:[],rep=x.repeticion&&x.repeticion!=='no',ok=agHecha(x,x._dia);
+  $('#agform').innerHTML=`<div class="hd"><div><h2 id="agh">${nuevo?'Nuevo en la agenda':esc(x.titulo)}</h2><div class="muted">${nuevo?'Elegí si es una tarea o un evento':(x.tipo==='tarea'?'Tarea':'Evento')+' · cargó '+esc(agNom(x.creado_por))}</div></div><button type="button" class="btn" id="agcerrar" aria-label="Cerrar">✕</button></div>
+   ${!duenio?`<p class="note">${resp?'Te la asignaron. Podés marcarla hecha; para cambiar otra cosa, hablá con quien la cargó.':'Solo quien la cargó la puede cambiar.'}</p>`:''}
+   <div class="f">
+    <label>Tipo<span class="gzoom" style="margin-top:4px"><button type="button" data-agtipo="tarea" aria-pressed="${x.tipo==='tarea'}"${ro}>Tarea</button><button type="button" data-agtipo="evento" aria-pressed="${x.tipo==='evento'}"${ro}>Evento</button></span></label>
+    <label style="grid-column:1/-1">${x.tipo==='tarea'?'Qué hay que hacer':'Qué es'}<input name="titulo" maxlength="200" value="${esc(x.titulo)}" required${ro}></label>
+    <label>Fecha${x.tipo==='tarea'?' (vence)':''}<input type="date" name="fecha" value="${esc(x.fecha)}" required${ro}></label>
+    <label>Hora (opcional)<input type="time" name="hora" value="${esc((x.hora||'').slice(0,5))}"${ro}></label>
+    ${x.tipo==='evento'?`<label style="grid-column:1/-1">Lugar (opcional)<input name="lugar" value="${esc(x.lugar||'')}"${ro}></label>`:
+     `<label>Responsable<select name="responsable"${ro}>${opt(usr.map(u=>[u.user_id,u.user_id===me.id?'Yo ('+u.nombre+')':u.nombre]),x.responsable||me.id)}</select></label>
+      <label>Prioridad<select name="prioridad"${ro}>${opt(AGPRI,x.prioridad||'media')}</select></label>`}
+    ${areas.length>1?`<label>Área<select name="area"${ro}>${opt(areas.map(a=>[a,areaNom(a)]),x.area)}</select></label>`:''}
+    ${pers.length?`<label>Persona (opcional)<select name="persona_id"${ro}>${opt(pers.map(p=>[p.id,full(p)]),x.persona_id||'','Ninguna')}</select></label>`:''}
+    ${cus.length?`<label>Cuadrilla (opcional)<select name="cuadrilla_id"${ro}>${opt(cus.map(c=>[c.id,c.nombre]),x.cuadrilla_id||'','Ninguna')}</select></label>`:''}
+    <label style="grid-column:1/-1">Nota (opcional)<textarea name="nota" rows="3"${ro}>${esc(x.nota||'')}</textarea></label>
+   </div>
+   ${rep?`<p class="small muted">Se repite (${esc(x.repeticion)}). Estás viendo el ${fd(x._dia)}.</p>`:''}
+   ${!nuevo&&x.tipo==='tarea'&&(duenio||resp)?`<label class="ck1" style="margin-top:12px;display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="agok"${ok?' checked':''} style="width:22px;min-height:22px"> Hecha${rep?' el '+fd(x._dia):''}</label>`:''}
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 28px">${duenio?`<button type="submit" class="btn p">Guardar</button>`:''}
+    ${!nuevo&&(x.creado_por===me.id||isSuper())?`<button type="button" class="btn d" id="agdel">Eliminar</button>`:''}</div>`}
+function agLeer(){const g=n=>$(`#agform [name=${n}]`)?.value;const x=agCur;
+  x.titulo=(g('titulo')||'').trim();x.fecha=g('fecha')||x.fecha;x.hora=g('hora')||null;
+  if(x.tipo==='evento'){x.lugar=(g('lugar')||'').trim()||null;x.responsable=null}else{x.responsable=g('responsable')||me.id;x.prioridad=g('prioridad')||'media'}
+  if(g('area'))x.area=g('area');if($('#agform [name=persona_id]'))x.persona_id=g('persona_id')||null;if($('#agform [name=cuadrilla_id]'))x.cuadrilla_id=g('cuadrilla_id')||null;
+  x.nota=(g('nota')||'').trim()||null}
+const AGCOLS=['tipo','titulo','fecha','hora','lugar','responsable','prioridad','area','persona_id','cuadrilla_id','nota','repeticion','repetir_hasta','aviso'];
+const agMsg=e=>/área/.test(e?.message||'')?e.message:/hecha o pendiente/.test(e?.message||'')?e.message:/responsable/.test(e?.message||'')?e.message:'No se pudo guardar';
+async function agGuardar(){const sb=SBc();if(!sb)return;agLeer();const x=agCur;if(!x.titulo)return toast('Poné qué es');if(!x.area)return toast('Elegí un área arriba');
+  const body=Object.fromEntries(AGCOLS.map(k=>[k,x[k]??null]));body.repeticion=body.repeticion||'no';body.aviso=body.aviso||'1d';body.prioridad=body.prioridad||'media';
+  const r=x.id?await sb.from('agenda').update(body).eq('id',x.id):await sb.from('agenda').insert(body);
+  if(r.error)return toast(agMsg(r.error));toast(x.id?'Cambios guardados':(x.tipo==='tarea'?'Tarea agregada':'Evento agregado'));cerrarAg();cargarAg()}
+async function agMarcar(id,f,val){const sb=SBc(),x=AGI.find(i=>i.id===id);if(!sb||!x)return;
+  const rep=x.repeticion&&x.repeticion!=='no',body=rep?{hechas:val?[...new Set([...(x.hechas||[]),f])]:(x.hechas||[]).filter(d=>d!==f)}:{estado:val?'hecha':'pendiente'};
+  const{error}=await sb.from('agenda').update(body).eq('id',id);if(error)return toast(agMsg(error));
+  Object.assign(x,body);if(agCur?.id===id)Object.assign(agCur,body);rAg();toast(val?'Marcada hecha':'Vuelve a pendiente')}
+$('#agvista').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;AGV=b.dataset.v;cargarAg()});
+$('#agprev').addEventListener('click',()=>agMover(-1));$('#agnext').addEventListener('click',()=>agMover(1));
+$('#aghoy').addEventListener('click',()=>{AGF=hoyI();cargarAg()});
+$('#agnuevo').addEventListener('click',()=>abrirAg(null,AGV==='dia'?AGF:hoyI()));
+$('#agbox').addEventListener('click',e=>{const n=e.target.closest('[data-agnew]');if(n)return abrirAg(null,n.dataset.agnew);
+  const i=e.target.closest('[data-agi]');if(i){const x=AGI.find(y=>y.id===i.dataset.agi);if(x)abrirAg(x,i.dataset.f);return}
+  const d=e.target.closest('[data-agdia]');if(d){AGF=d.dataset.agdia;AGV='dia';cargarAg()}});
+$('#agbox').addEventListener('change',e=>{const c=e.target.closest('[data-agok]');if(c)agMarcar(c.dataset.agok,c.dataset.f,c.checked)});
+$('#agform').addEventListener('click',async e=>{if(e.target.closest('#agcerrar'))return cerrarAg();
+  const t=e.target.closest('[data-agtipo]');if(t){agLeer();agCur.tipo=t.dataset.agtipo;if(agCur.tipo==='tarea'&&!agCur.responsable)agCur.responsable=me.id;rAgForm();return}
+  const d=e.target.closest('#agdel');if(d){if(d.dataset.ok!=='1'){d.dataset.ok='1';d.textContent='¿Seguro? Eliminar';return}
+    const{error}=await SBc().from('agenda').delete().eq('id',agCur.id);if(error)return toast('No se pudo eliminar');toast('Eliminado');cerrarAg();cargarAg()}});
+$('#agform').addEventListener('change',e=>{if(e.target.id==='agok')agMarcar(agCur.id,agCur._dia,e.target.checked);else if(e.target.name==='area'){agLeer();rAgForm()}});
+$('#agform').addEventListener('submit',e=>{e.preventDefault();agGuardar()});
+$('#agdr').addEventListener('click',e=>{if(e.target.id==='agdr')cerrarAg()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#agdr').classList.contains('on'))cerrarAg()});
+
 /* ---------- NAV / ARRANQUE ---------- */
-const TT={imensual:'Informe mensual',inicio:'Inicio',parte:'Parte del día',balance:'Balance',informes:'Informes',personal:'Personal',licencias:'Licencias',sanciones:'Sanciones',historial:'Historial de personal',cuadrillas:'Cuadrillas',config:'Datos generales',areas:'Áreas',usuarios:'Usuarios',registro:'Registro',notif:'Notificaciones',cuenta:'Mi cuenta'};
+const TT={imensual:'Informe mensual',inicio:'Inicio',parte:'Parte del día',agenda:'Agenda',balance:'Balance',informes:'Informes',personal:'Personal',licencias:'Licencias',sanciones:'Sanciones',historial:'Historial de personal',cuadrillas:'Cuadrillas',config:'Datos generales',areas:'Áreas',usuarios:'Usuarios',registro:'Registro',notif:'Notificaciones',cuenta:'Mi cuenta'};
 const CFGT=['config','areas','personal','historial','usuarios','registro','notif','cuenta'];
-const permitidas=()=>{if(!me.rol)return[];const t=['inicio'];if(puede('ver_novedades'))t.push('parte');if(puede('ver_balance')||puede('cierre')||puede('gastos'))t.push('balance');if(puede('informes'))t.push('informes');
+const permitidas=()=>{if(!me.rol)return[];const t=['inicio'];if(puede('ver_novedades'))t.push('parte');if(puede('agenda'))t.push('agenda');if(puede('ver_balance')||puede('cierre')||puede('gastos'))t.push('balance');if(puede('informes'))t.push('informes');
   if(puede('ver_personal'))t.push('cuadrillas','personal');if(puede('ver_historial'))t.push('historial');if(puede('ver_licencias'))t.push('licencias');if(puede('ver_sanciones'))t.push('sanciones');if(puede('informe_mensual'))t.push('imensual');if(isSuper())t.push('config','areas');if(puede('usuarios'))t.push('usuarios');if(puede('registro'))t.push('registro');t.push('notif','cuenta');return t};
 function show(t){if(t==='config'&&!permitidas().includes('config'))t=CFGT.find(x=>permitidas().includes(x));if(!permitidas().includes(t))t=permitidas()[0]||'inicio';
   const enCfg=CFGT.includes(t);$('#ttl').textContent=enCfg?'Configuración':TT[t];
   $('#ctabs').hidden=!enCfg;if(enCfg)$('#ctabs').innerHTML=CFGT.filter(x=>permitidas().includes(x)).map(x=>`<button type="button" data-ct="${x}" aria-selected="${x===t}">${TT[x]}</button>`).join('');
-  if(t==='notif'){cargarPcfg();cargarNotis()}if(t==='usuarios'){cargarUsr();rRoles()}if(t==='registro')cargarReg();if(t==='areas')rAreas();if(t==='historial')rHist(true);if(t==='licencias')setTimeout(rLic);if(t==='sanciones')setTimeout(async()=>{await rSan(true);rSForm()});if(t==='cuenta')rCuenta();if(t==='imensual')setTimeout(rIM);
+  if(t==='notif'){cargarPcfg();cargarNotis()}if(t==='usuarios'){cargarUsr();rRoles()}if(t==='registro')cargarReg();if(t==='areas')rAreas();if(t==='historial')rHist(true);if(t==='licencias')setTimeout(rLic);if(t==='sanciones')setTimeout(async()=>{await rSan(true);rSForm()});if(t==='cuenta')rCuenta();if(t==='agenda')cargarAg();if(t==='imensual')setTimeout(rIM);
   $$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t||(b.dataset.t==='config'&&enCfg)));if(innerWidth<700){const sb=$('nav button[aria-selected=true]');if(sb)setTimeout(()=>sb.scrollIntoView({inline:'center',block:'nearest'}),50)}$$('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 $$('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.t)));
 ['#bord','#bcu','#bq'].forEach(x=>$(x).addEventListener('input',()=>rBal()));
