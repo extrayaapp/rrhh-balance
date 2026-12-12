@@ -2017,7 +2017,7 @@ $('#qlist').addEventListener('click',async e=>{const ed=e.target.closest('[data-
 /* ---------- NOTIFICACIONES (campana, historial, push) ---------- */
 const SBc=()=>window.__sb;
 const NT=[['recordatorio','Recordatorio de cargar las novedades del día','todos'],['faltas','Faltas del día (FCA, FSA, suspensiones)','todos'],['minimo',`Menos operarios presentes que el mínimo`,'todos'],
-  ['vencimientos','Pruebas, contratos, carnets de salud, habilitaciones, bajas y fin de estabilidad por vencer','adm'],['licencias','Licencias, certificados y suspensiones: quién sale o vuelve mañana','todos'],['cumple','Cumpleaños de mañana (y si le toca el día libre)','todos'],['certificados','Certificados sin fecha de alta','adm'],['cierre','Cierre de período pendiente','adm']];
+  ['vencimientos','Pruebas, contratos, carnets de salud, habilitaciones, bajas y fin de estabilidad por vencer','adm'],['licencias','Licencias, certificados y suspensiones: quién sale o vuelve mañana','todos'],['cumple','Cumpleaños de mañana (y si le toca el día libre)','todos'],['certificados','Certificados sin fecha de alta','adm'],['cierre','Cierre de período pendiente','adm'],['agenda','Agenda: avisos de tus tareas y eventos, y tareas que te marcaron hechas','todos']];
 const DIASN=[['L','Lun'],['M','Mar'],['X','Mié'],['J','Jue'],['V','Vie'],['S','Sáb'],['D','Dom']];
 let NOTIS=[],PCFG=null,unsubN=null;
 async function cargarNotis(){const sb=SBc();if(!sb||!me.id)return;
@@ -2031,7 +2031,7 @@ function rBell(){const al=isAdminOrConsulta()&&G&&L?alertas():[],urg=al.filter(a
   if(!$('#npanel').hidden)rPanel(al)}
 function rPanel(al){al=al||(isAdminOrConsulta()&&G&&L?alertas():[]);const nn=NOTIS.slice(0,8);
   $('#npanel').innerHTML=`<div class="nph"><b>Notificaciones</b>${NOTIS.some(n=>!n.leida)?'<button type="button" class="lnk" id="nleer">Marcar todas leídas</button>':''}</div>
-   ${nn.map(n=>`<div class="ni${n.leida?'':' nu'}"><b>${esc(n.titulo||'')}</b><span>${esc(n.texto||'')}</span><small>${fdt(n.creada)}</small></div>`).join('')||'<p class="muted small" style="padding:8px 12px">Todavía no llegaron notificaciones.</p>'}
+   ${nn.map(n=>`<${n.tipo==='agenda'?'button type="button" data-ngo="agenda"':'div'} class="ni${n.leida?'':' nu'}"><b>${esc(n.titulo||'')}</b><span>${esc(n.texto||'')}</span><small>${fdt(n.creada)}</small></${n.tipo==='agenda'?'button':'div'}>`).join('')||'<p class="muted small" style="padding:8px 12px">Todavía no llegaron notificaciones.</p>'}
    ${al.length?`<div class="nph" style="border-top:1px solid var(--line)"><b>Alertas activas</b><span class="muted small">${al.length}</span></div>${al.slice(0,6).map(([t,txt,go,f])=>`<button type="button" class="ni al ${t}" data-ngo="${go}"${f?` data-f="${f}"`:''}><span>${esc(txt)}</span></button>`).join('')}`:''}
    <div class="npf"><button type="button" class="btn sm" id="nver">Ver todas y configurar</button></div>`}
 $('#bell').addEventListener('click',e=>{e.stopPropagation();const p=$('#npanel');p.hidden=!p.hidden;if(!p.hidden)rPanel()});
@@ -2052,7 +2052,7 @@ function rNotif(){const box=$('#nconf');if(!box||!PCFG)return;const adm=isAdminO
     <p class="small muted" style="margin-top:8px">En iPhone primero agregá la app a la pantalla de inicio (Compartir → Agregar a inicio) y activala desde ese ícono.</p></div>
    <div class="card" style="margin-top:16px"><h3>Qué avisos recibir</h3>
     <label class="chk" style="margin:6px 0 12px"><input type="checkbox" id="nonn"${c.activo?' checked':''}> Recibir avisos</label>
-    <div class="nlist">${NT.filter(t=>t[2]==='todos'||adm).map(([k,t])=>`<label class="chk"><input type="checkbox" data-nt="${k}"${c.tipos?.[k]?' checked':''}> ${esc(k==='minimo'?(minOp()!=null?`Menos de ${minOp()} operarios presentes`:'Debajo del mínimo de operarios (esta área no tiene mínimo)'):t)}</label>`).join('')}</div>
+    <div class="nlist">${NT.filter(t=>t[2]==='todos'||adm).map(([k,t])=>`<label class="chk"><input type="checkbox" data-nt="${k}"${(k==='agenda'?c.tipos?.agenda!==false:c.tipos?.[k])?' checked':''}> ${esc(k==='minimo'?(minOp()!=null?`Menos de ${minOp()} operarios presentes`:'Debajo del mínimo de operarios (esta área no tiene mínimo)'):t)}</label>`).join('')}</div>
     <div class="f" style="margin-top:14px"><label>Horario del aviso<select id="nhora">${Array.from({length:17},(_,i)=>String(i+6).padStart(2,'0')+':00').map(h=>`<option${h===c.hora?' selected':''}>${h}</option>`).join('')}</select></label></div>
     <div style="margin-top:12px"><label>Días</label><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${DIASN.map(([d,t])=>`<label class="chk"><input type="checkbox" data-nd="${d}"${(c.dias||[]).includes(d)?' checked':''}> ${t}</label>`).join('')}</div></div>
     <div class="bar" style="margin:14px 0 0"><button type="button" class="btn p" id="nguardar">Guardar preferencias</button></div></div>
@@ -2651,6 +2651,9 @@ $('#hcsv').addEventListener('click',()=>{if(!histRows.length)return toast('No ha
 
 /* ---------- AGENDA (v42 §3) ---------- */
 const AGPRI=[['urgente','Urgente'],['media','Media'],['baja','Sin urgencia']];
+const AGREP=[['no','No se repite'],['diaria','Todos los días'],['semanal','Cada semana'],['mensual','Cada mes']];
+const AGAV=[['no','Sin aviso'],['1h','1 hora antes'],['1d','1 día antes']];
+const agRepTxt=x=>(AGREP.find(r=>r[0]===x.repeticion)?.[1]||'')+(x.repetir_hasta?' hasta el '+fd(x.repetir_hasta):'');
 const AGDS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 let AGAUTO=(()=>{try{return localStorage.getItem('faena_ag_auto')!=='0'}catch{return true}})(),AGN=[];
 let AGTAB='cal',AGV='semana',AGF=hoyI(),AGI=[],AGU=null,AGS=[],AGQ='mia',agCanal=null,agTmr=null,agCur=null;
@@ -2676,7 +2679,7 @@ function rAgVer(){const sel=$('#agver');if(!sel)return;const ids=new Set();
 const agUsr=id=>(AGU||[]).find(u=>u.user_id===id);
 const agNom=id=>id===me.id?'Yo':(agUsr(id)?.nombre||'Otro usuario');
 const agHecha=(x,f)=>x.tipo==='tarea'&&(x.repeticion&&x.repeticion!=='no'?(x.hechas||[]).includes(f):x.estado==='hecha');
-/* días en que cae un ítem dentro del rango (la repetición se ve desde la etapa 2.6) */
+/* días en que cae un ítem dentro del rango, con su repetición */
 function agDias(x,a,b){if(!x.repeticion||x.repeticion==='no')return x.fecha>=a&&x.fecha<=b?[x.fecha]:[];
   const out=[],fin=[b,x.repetir_hasta||b].sort()[0];let f=x.fecha,k=0;const d0=pd(x.fecha);
   while(f<=fin&&k<800){if(f>=a)out.push(f);k++;
@@ -2795,9 +2798,13 @@ function rAgForm(){if(agCur._cal)return rAgCal();const x=agCur,nuevo=!x.id,perm=
     ${areas.length>1?`<label>Área<select name="area"${ro}>${opt(areas.map(a=>[a,areaNom(a)]),x.area)}</select></label>`:''}
     ${pers.length?`<label>Persona (opcional)<select name="persona_id"${ro}>${opt(pers.map(p=>[p.id,full(p)]),x.persona_id||'','Ninguna')}</select></label>`:''}
     ${cus.length?`<label>Cuadrilla (opcional)<select name="cuadrilla_id"${ro}>${opt(cus.map(c=>[c.id,c.nombre]),x.cuadrilla_id||'','Ninguna')}</select></label>`:''}
+    <label>Se repite<select name="repeticion"${ro}>${opt(AGREP,x.repeticion||'no')}</select></label>
+    ${rep?`<label>Hasta (opcional)<input type="date" name="repetir_hasta" value="${esc(x.repetir_hasta||'')}" min="${esc(x.fecha)}"${ro}></label>`:''}
+    <label>Aviso<select name="aviso"${ro}>${opt(AGAV,x.aviso||'1d')}</select></label>
+    ${x.aviso==='1h'&&!x.hora?'<p class="small muted" style="grid-column:1/-1;margin:0">Sin hora, el aviso de 1 hora antes llega a las 7:00 de ese día.</p>':''}
     <label style="grid-column:1/-1">Nota (opcional)<textarea name="nota" rows="3"${ro}>${esc(x.nota||'')}</textarea></label>
    </div>
-   ${rep?`<p class="small muted">Se repite (${esc(x.repeticion)}). Estás viendo el ${fd(x._dia)}.</p>`:''}
+   ${rep&&x.id?`<p class="small muted">${esc(agRepTxt(x))}. Estás viendo el ${fd(x._dia)}.</p>`:''}
    ${mio?agShBloque(x):''}
    ${!nuevo&&x.tipo==='tarea'&&perm!=='ver'?`<label class="ck1" style="margin-top:12px;display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="agok"${ok?' checked':''} style="width:22px;min-height:22px"> Hecha${rep?' el '+fd(x._dia):''}</label>`:''}
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 28px">${duenio?`<button type="submit" class="btn p">Guardar</button>`:''}
@@ -2834,10 +2841,11 @@ function agLeer(){if(agCur._cal)return;const g=n=>$(`#agform [name=${n}]`)?.valu
   x.titulo=(g('titulo')||'').trim();x.fecha=g('fecha')||x.fecha;x.hora=g('hora')||null;
   if(x.tipo==='evento'){x.lugar=(g('lugar')||'').trim()||null;x.responsable=null}else{x.responsable=g('responsable')||me.id;x.prioridad=g('prioridad')||'media'}
   if(g('area'))x.area=g('area');if($('#agform [name=persona_id]'))x.persona_id=g('persona_id')||null;if($('#agform [name=cuadrilla_id]'))x.cuadrilla_id=g('cuadrilla_id')||null;
-  x.nota=(g('nota')||'').trim()||null}
+  x.nota=(g('nota')||'').trim()||null;
+  if($('#agform [name=repeticion]')){x.repeticion=g('repeticion')||'no';x.repetir_hasta=x.repeticion==='no'?null:(g('repetir_hasta')||null);x.aviso=g('aviso')||'1d'}}
 const AGCOLS=['tipo','titulo','fecha','hora','lugar','responsable','prioridad','area','persona_id','cuadrilla_id','nota','repeticion','repetir_hasta','aviso'];
 const agMsg=e=>/área/.test(e?.message||'')?e.message:/hecha o pendiente/.test(e?.message||'')?e.message:/responsable/.test(e?.message||'')?e.message:'No se pudo guardar';
-async function agGuardar(){const sb=SBc();if(!sb||agCur?._cal)return;agLeer();const x=agCur;if(!x.titulo)return toast('Poné qué es');if(!x.area)return toast('Elegí un área arriba');
+async function agGuardar(){const sb=SBc();if(!sb||agCur?._cal)return;agLeer();const x=agCur;if(!x.titulo)return toast('Poné qué es');if(x.repetir_hasta&&x.repetir_hasta<x.fecha)return toast('El "hasta" tiene que ser después de la fecha');if(!x.area)return toast('Elegí un área arriba');
   const body=Object.fromEntries(AGCOLS.map(k=>[k,x[k]??null]));body.repeticion=body.repeticion||'no';body.aviso=body.aviso||'1d';body.prioridad=body.prioridad||'media';
   const r=x.id?await sb.from('agenda').update(body).eq('id',x.id):await sb.from('agenda').insert(body).select('id').single();
   if(r.error)return toast(agMsg(r.error));
@@ -2865,7 +2873,7 @@ $('#agform').addEventListener('click',async e=>{if(e.target.closest('#agcerrar')
   const t=e.target.closest('[data-agtipo]');if(t){agLeer();agCur.tipo=t.dataset.agtipo;if(agCur.tipo==='tarea'&&!agCur.responsable)agCur.responsable=me.id;rAgForm();return}
   const d=e.target.closest('#agdel');if(d){if(d.dataset.ok!=='1'){d.dataset.ok='1';d.textContent='¿Seguro? Eliminar';return}
     const{error}=await SBc().from('agenda').delete().eq('id',agCur.id);if(error)return toast('No se pudo eliminar');toast('Eliminado');cerrarAg();cargarAg()}});
-$('#agform').addEventListener('change',e=>{if(e.target.dataset.shp)return agShPermiso(e.target);if(e.target.id==='agok')agMarcar(agCur.id,agCur._dia,e.target.checked);else if(e.target.name==='area'){agLeer();rAgForm()}});
+$('#agform').addEventListener('change',e=>{if(e.target.dataset.shp)return agShPermiso(e.target);if(e.target.id==='agok')agMarcar(agCur.id,agCur._dia,e.target.checked);else if(['area','repeticion','aviso','hora'].includes(e.target.name)){agLeer();rAgForm()}});
 $('#agform').addEventListener('submit',e=>{e.preventDefault();agGuardar()});
 $('#agdr').addEventListener('click',e=>{if(e.target.id==='agdr')cerrarAg()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#agdr').classList.contains('on'))cerrarAg()});
