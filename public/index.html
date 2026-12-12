@@ -491,6 +491,7 @@ const DIAS=[['L','Lun'],['M','Mar'],['X','Mié'],['J','Jue'],['V','Vie'],['S','S
 
 const cat=id=>L?.categorias?.find(c=>c.id===id);
 const cuad=id=>C.find(c=>c.id===id);
+const encNom=c=>c?.encargado==='chofer'?'Chofer':'Capataz';
 const per=id=>P.find(p=>p.id===id);
 const full=p=>`${p.nombre||''} ${p.apellidos||''}`.trim()||'(sin nombre)';
 const ini=p=>((p.nombre||'?')[0]+((p.apellidos||'')[0]||'')).toUpperCase();
@@ -634,10 +635,10 @@ function rPersonal(){
     &&(!q||full(p).toLowerCase().includes(q)||(p.ci||'').replace(/\D/g,'').includes(q.replace(/\D/g,'')||'#'))
     &&(!fx||(fx==='inc'&&incompleto(p))||(fx==='prueba'&&(p.contrato==='prueba'||p.contrato==='termino'))||(fx==='mej'&&avisos(p).some(a=>a[1]==='Mejorado'))));
   rows.sort((a,b)=>(cuad(a.cuadrillaId)?.nombre||'~').localeCompare(cuad(b.cuadrillaId)?.nombre||'~')||(a.apellidos||'').localeCompare(b.apellidos||''));PLIST=rows;
-  $('#tp tbody').innerHTML=rows.map(p=>{const k=cat(p.categoriaId),h=hora(p),cu=cuad(p.cuadrillaId),cap=C.some(c=>c.capatazId===p.id),gen=G?.capatazGeneralId===p.id;
+  $('#tp tbody').innerHTML=rows.map(p=>{const k=cat(p.categoriaId),h=hora(p),cu=cuad(p.cuadrillaId),capC=C.find(c=>c.capatazId===p.id),gen=G?.capatazGeneralId===p.id;
     return `<tr data-id="${esc(p.id)}" tabindex="0"><td><div class="who">${av(p)}<div><span class="nm">${esc(full(p))}</span>${!activa(p)?' <span class="tag b">Baja</span>':''}<br><span class="ci">${esc(p.ci||'sin C.I.')}</span></div></div></td>
     <td>${p.ingreso?fd(p.ingreso):'<span class="muted">—</span>'}</td><td>${finPrueba(p)}</td><td>${finContrato(p)}</td><td>${carnetTag(p)}</td>
-    <td>${cu?esc(cu.nombre):'<span class="muted">—</span>'}</td><td>${esc(p.rol||'')}${cap?' <span class="tag">Capataz '+esc(cu?.nombre||'')+'</span>':''}${gen?' <span class="tag f">Capataz general</span>':''}</td>
+    <td>${cu?esc(cu.nombre):'<span class="muted">—</span>'}</td><td>${esc(p.rol||'')}${capC?' <span class="tag">'+encNom(capC)+' '+esc(capC.nombre||'')+'</span>':''}${gen?' <span class="tag f">Capataz general</span>':''}</td>
     <td>${k?esc(k.nombre):'<span class="muted">—</span>'}${p.pago==='mensual'?' <span class="tag">Mensual</span>':''}</td>
     <td class="n costo">${p.pago==='mensual'?'$ '+fmt(p.sueldoMensual??k?.sueldoMensual)+'<br><span class="ci">por mes</span>':h==null?'—':'$ '+fmt(h)+'<br><span class="ci">jornal $ '+fmt(jornal(p))+'</span>'}</td>
     <td class="n costo">${presP(p)?'$ '+fmt(presP(p),0):'—'}</td><td class="n costo">${sueldoTot(p)==null?'—':'<b>$ '+fmt(sueldoTot(p),0)+'</b><br><span class="ci">'+(p.pago==='mensual'?'sueldo + pres.':(G?.jornalesMes??25)+' jornales + pres.')+'</span>'}</td>
@@ -894,22 +895,26 @@ function rCuad(){
   $('#cgen').innerHTML=opt(act.map(p=>[p.id,full(p)]),G?.capatazGeneralId||'','Sin asignar');
   $('#cuads').innerHTML=C.map(c=>{const m=act.filter(p=>p.cuadrillaId===c.id).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||''));
     return `<div class="card"><h3 style="display:flex;gap:8px;align-items:center"><input class="edc" data-cnom="${esc(c.id)}" value="${esc(c.nombre)}" aria-label="Nombre de la cuadrilla" style="font:inherit;font-size:22px;font-weight:800;border-color:transparent;padding:4px 8px;flex:1"><small>${m.length} ${m.length===1?'persona':'personas'}</small></h3>
-    <label style="margin-top:10px">Capataz<select data-cap="${esc(c.id)}" class="edc">${opt(act.map(p=>[p.id,full(p)]),c.capatazId||'','Sin asignar')}</select></label>
-    <ul>${m.map(p=>`<li><span class="who">${av(p).replace('class="av"','class="av" style="width:30px;height:30px;font-size:11px;--h:'+hue(p.id)+'"')}<span class="cn">${esc(full(p))}${c.capatazId===p.id?' <span class="tag">Capataz</span>':''}${G?.capatazGeneralId===p.id?' <span class="tag f">General</span>':''}</span></span><span class="muted small">${esc(p.rol||cat(p.categoriaId)?.nombre||'')}</span></li>`).join('')||'<li class="muted">Sin personal asignado</li>'}</ul>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><label style="flex:1 1 150px">El encargado es<select data-enc="${esc(c.id)}" class="edc">${opt([['capataz','Capataz'],['chofer','Chofer']],c.encargado==='chofer'?'chofer':'capataz')}</select></label>
+    <label style="flex:2 1 220px">${encNom(c)}<select data-cap="${esc(c.id)}" class="edc">${opt(act.map(p=>[p.id,full(p)]),c.capatazId||'','Sin asignar')}</select></label></div>
+    <p class="muted small" style="margin:6px 0 0">${c.encargado==='chofer'?'Maneja el vehículo y queda a cargo de la cuadrilla.':'Está a cargo de la cuadrilla y también maneja.'}</p>
+    <ul>${m.map(p=>`<li><span class="who">${av(p).replace('class="av"','class="av" style="width:30px;height:30px;font-size:11px;--h:'+hue(p.id)+'"')}<span class="cn">${esc(full(p))}${c.capatazId===p.id?' <span class="tag">'+encNom(c)+'</span>':''}${G?.capatazGeneralId===p.id?' <span class="tag f">General</span>':''}</span></span><span class="muted small">${esc(p.rol||cat(p.categoriaId)?.nombre||'')}</span></li>`).join('')||'<li class="muted">Sin personal asignado</li>'}</ul>
     <button class="btn d ed" data-delcu="${esc(c.id)}" data-n="${m.length}" style="margin-top:10px">Eliminar cuadrilla</button></div>`}).join('')||'<p class="empty">No hay cuadrillas.</p>';
   lock();
 }
 $('#cuads').addEventListener('change',async e=>{const n=e.target.closest('[data-cnom]');if(n&&db){const v=n.value.trim();if(!v)return toast('Poné un nombre');
     try{await db.collection('cuadrillas').doc(n.dataset.cnom).update({nombre:v});toast('Nombre guardado')}catch(err){toast('No se pudo guardar')}return}
+  const en=e.target.closest('[data-enc]');if(en&&db){
+    try{await db.collection('cuadrillas').doc(en.dataset.enc).update({encargado:en.value});toast('Encargado: '+(en.value==='chofer'?'chofer':'capataz'))}catch(err){toast('No se pudo guardar')}return}
   const s=e.target.closest('[data-cap]');if(!s||!db)return;
-  try{await db.collection('cuadrillas').doc(s.dataset.cap).update({capatazId:s.value||null});toast('Capataz asignado')}catch(err){toast('No se pudo guardar')}});
+  try{await db.collection('cuadrillas').doc(s.dataset.cap).update({capatazId:s.value||null});toast(encNom(cuad(s.dataset.cap))+' asignado')}catch(err){toast('No se pudo guardar')}});
 $('#cuads').addEventListener('click',async e=>{const b=e.target.closest('[data-delcu]');if(!b||!db)return;
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent=+b.dataset.n?`Confirmar: sus ${b.dataset.n} personas quedan sin cuadrilla`:'Confirmar: eliminar';return}
   try{const id=b.dataset.delcu;for(const p of P.filter(p=>p.cuadrillaId===id)){const{id:pid,...d}=p;await db.collection('personal').doc(pid).set({...d,cuadrillaId:''})}
     await db.collection('cuadrillas').doc(id).delete();toast('Cuadrilla eliminada')}catch(err){toast('No se pudo eliminar')}});
 $('#cgen').addEventListener('change',async e=>{if(!db)return;try{await db.doc('areacfg/cfg').set({...AC,capatazGeneralId:e.target.value||null});toast('Capataz general asignado')}catch(err){toast('No se pudo guardar')}});
 $('#addcu').addEventListener('click',async()=>{const n=$('#ncu').value.trim();if(!n||!db)return;
-  try{await db.collection('cuadrillas').add({nombre:n,capatazId:null,orden:C.length+1});$('#ncu').value='';toast('Cuadrilla creada')}catch(err){toast('No se pudo crear')}});
+  try{await db.collection('cuadrillas').add({nombre:n,capatazId:null,encargado:'capataz',orden:C.length+1});$('#ncu').value='';toast('Cuadrilla creada')}catch(err){toast('No se pudo crear')}});
 
 /* ---------- DATOS GENERALES ---------- */
 const F=(lab,name,val,extra='')=>`<label>${lab}<input name="${name}" value="${val??''}" inputmode="decimal"${extra}></label>`;
@@ -1773,7 +1778,7 @@ function checklist(){
   const act=P.filter(p=>activa(p)),inc=act.filter(incompleto).length,aj=ultAjuste(),hoy=iso(today());
   return[
    [G?.patronal?.bse!=null,'Cargar la tasa del seguro de accidentes (BSE)','La pedís al contador o está en la factura del BSE.','config'],
-   [C.every(c=>c.capatazId),'Asignar capataz a cada cuadrilla',C.filter(c=>!c.capatazId).map(c=>'Falta en '+c.nombre).join(' · ')||'','cuadrillas'],
+   [C.every(c=>c.capatazId),'Asignar encargado a cada cuadrilla',C.filter(c=>!c.capatazId).map(c=>'Falta en '+c.nombre).join(' · ')||'','cuadrillas'],
    [!!G?.capatazGeneralId,'Elegir el capataz general','','cuadrillas'],
    [inc===0,'Completar las fichas del personal',inc?`${inc} fichas con datos faltantes`:'','personal'],
    [U.some(u=>['capataz','general'].includes(u.rol)),'Dar acceso a los capataces','Compartí la app como Colaborador y asignales rol en Usuarios.','usuarios'],
