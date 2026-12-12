@@ -264,6 +264,13 @@ body.nocost .costo{display:none!important}
 .agtt input[type=checkbox]{width:24px;min-height:24px}
 .agv{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}.agv svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;flex:0 0 14px}.agv.urg{font-weight:800}
 @media(max-width:860px){.agw{grid-template-columns:1fr}.agd{min-height:0}.agmc{min-height:58px}.agml{font-size:0;gap:2px}.agml .pdot,.agml .evm{font-size:10px}}
+.agsh{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#ddd)}
+.agsh h3{font-size:15px;margin:0 0 6px}
+.agshr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line,#eee)}
+.agshr>span{flex:1 1 150px}
+.agshr select{width:auto;flex:0 0 auto}
+.agshadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.agshadd select{flex:1 1 160px;width:auto}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?.dataset.t||h?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -338,6 +345,8 @@ body.nocost .costo{display:none!important}
       <select id="agtq" aria-label="De quién" style="flex:1 1 150px;width:auto"><option value="mias">Mis tareas</option><option value="asigne">Asigné yo</option><option value="todas">Todas</option></select>
       <select id="agte" aria-label="Estado" style="flex:1 1 140px;width:auto"><option value="pend">Pendientes</option><option value="hechas">Hechas</option><option value="todas">Todas</option></select>
       <input type="search" id="agts" placeholder="Buscar tarea" style="flex:1 1 160px;width:auto"></span>
+      <select id="agver" aria-label="Qué agenda ver" style="flex:0 1 190px;width:auto" hidden></select>
+      <button type="button" class="btn" id="agcomp">Compartir mi agenda</button>
       <button type="button" class="btn p" id="agnuevo">+ Nuevo</button>
     </div>
     <div id="agbox"><p class="note">Cargando…</p></div>
@@ -2636,11 +2645,26 @@ $('#hcsv').addEventListener('click',()=>{if(!histRows.length)return toast('No ha
 /* ---------- AGENDA (v42 §3) ---------- */
 const AGPRI=[['urgente','Urgente'],['media','Media'],['baja','Sin urgencia']];
 const AGDS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-let AGTAB='cal',AGV='semana',AGF=hoyI(),AGI=[],AGU=null,agCanal=null,agTmr=null,agCur=null;
+let AGTAB='cal',AGV='semana',AGF=hoyI(),AGI=[],AGU=null,AGS=[],AGQ='mia',agCanal=null,agTmr=null,agCur=null;
 const agLunes=s=>{const d=pd(s),w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return iso(d)};
 const agRango=()=>{if(AGV==='dia')return[AGF,AGF];if(AGV==='semana'){const a=agLunes(AGF);return[a,masD(a,6)]}
   const d=pd(AGF),a=new Date(d.getFullYear(),d.getMonth(),1),b=new Date(d.getFullYear(),d.getMonth()+1,0);return[agLunes(iso(a)),masD(agLunes(iso(b)),6)]};
-const agMias=()=>AGI.filter(x=>x.creado_por===me.id||x.responsable===me.id);
+/* compartidos (v42 3.3): con un usuario o con un área; un ítem o toda la agenda del dueño */
+const agMisAreas=()=>window.__MIS_AREAS||[];
+const agParaMi=s=>s.usuario===me.id||(!!s.area&&agMisAreas().includes(s.area));
+function agShare(x){if(!x.id||x.creado_por===me.id)return null;let p=null;
+  for(const s of AGS){if(s.dueno!==x.creado_por||(s.item_id&&s.item_id!==x.id)||!agParaMi(s))continue;if(s.permiso==='editar')return'editar';p='ver'}return p}
+/* qué puede hacer con un ítem: dueno (lo cargó), editar (compartido para editar), resp (se la asignaron), ver */
+const agPerm=x=>!x.id||x.creado_por===me.id||isSuper()?'dueno':agShare(x)==='editar'?'editar':x.responsable===me.id?'resp':'ver';
+const agAdmin=()=>isSuper()||puede('agenda_area');
+/* Mi agenda: lo mío y lo que me compartieron. Todo el área: el administrador ve todo (3.4). Agenda de X: lo de esa persona que puedo ver. */
+function agMias(){if(AGQ==='area')return AGI.filter(x=>!AREA||AREA==='*'||x.area===AREA);
+  if(AGQ!=='mia')return AGI.filter(x=>x.creado_por===AGQ||x.responsable===AGQ);
+  return AGI.filter(x=>x.creado_por===me.id||x.responsable===me.id||agShare(x))}
+function rAgVer(){const sel=$('#agver');if(!sel)return;const ids=new Set();
+  for(const x of AGI)for(const u of [x.creado_por,x.responsable])if(u&&u!==me.id)ids.add(u);
+  const ops=[['mia','Mi agenda'],...(agAdmin()?[['area','Todo el área']]:[]),...[...ids].map(u=>[u,'Agenda de '+agNom(u)]).sort((a,b)=>a[1].localeCompare(b[1]))];
+  if(!ops.some(o=>o[0]===AGQ))AGQ='mia';sel.innerHTML=opt(ops,AGQ);sel.hidden=ops.length<2}
 const agUsr=id=>(AGU||[]).find(u=>u.user_id===id);
 const agNom=id=>id===me.id?'Yo':(agUsr(id)?.nombre||'Otro usuario');
 const agHecha=(x,f)=>x.tipo==='tarea'&&(x.repeticion&&x.repeticion!=='no'?(x.hechas||[]).includes(f):x.estado==='hecha');
@@ -2655,14 +2679,16 @@ function agPorDia(a,b){const m={};for(const x of agMias())for(const f of agDias(
   for(const k in m)m[k].sort((p,q)=>(p.hora||'99').localeCompare(q.hora||'99')||p.titulo.localeCompare(q.titulo));return m}
 async function cargarAg(){const sb=SBc();if(!sb||!me.id)return;const[a,b]=agRango();
   if(!AGU){const{data}=await sb.rpc('agenda_usuarios');AGU=data||[]}
-  const{data,error}=AGTAB==='tareas'?await sb.from('agenda').select('*').eq('tipo','tarea'):await sb.from('agenda').select('*').lte('fecha',b).or(`repeticion.neq.no,fecha.gte.${a}`);
-  if(error){$('#agbox').innerHTML=`<p class="empty">No se pudo leer la agenda.</p>`;return}
-  AGI=data||[];rAg();subAg()}
+  const[r,rs]=await Promise.all([AGTAB==='tareas'?sb.from('agenda').select('*').eq('tipo','tarea'):sb.from('agenda').select('*').lte('fecha',b).or(`repeticion.neq.no,fecha.gte.${a}`),sb.from('agenda_compartidos').select('*')]);
+  if(r.error){$('#agbox').innerHTML=`<p class="empty">No se pudo leer la agenda.</p>`;return}
+  AGI=r.data||[];AGS=rs.data||[];rAg();subAg()}
+async function agCargarSh(){const{data}=await SBc().from('agenda_compartidos').select('*');AGS=data||[]}
 function subAg(){const sb=SBc();if(!sb||agCanal)return;
-  agCanal=sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda'},()=>{clearTimeout(agTmr);agTmr=setTimeout(()=>{if($('#s-agenda').classList.contains('on'))cargarAg()},200)}).subscribe()}
+  const f=()=>{clearTimeout(agTmr);agTmr=setTimeout(()=>{if($('#s-agenda').classList.contains('on'))cargarAg()},200)};
+  agCanal=sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda'},f).on('postgres_changes',{event:'*',schema:'public',table:'agenda_compartidos'},f).subscribe()}
 const agChip=(x,f)=>{const ok=agHecha(x,f);return `<button type="button" class="agi${x.tipo==='evento'?' ev':''}${ok?' ok':''}" data-agi="${esc(x.id)}" data-f="${f}">
   ${x.tipo==='tarea'?`<span class="pdot ${esc(x.prioridad)}" title="Prioridad ${esc(AGPRI.find(p=>p[0]===x.prioridad)?.[1]||'')}"></span>`:'<span class="evm" aria-hidden="true">◆</span>'}
-  <span class="agt">${x.hora?`<b>${x.hora.slice(0,5)}</b> `:''}${esc(x.titulo)}${x.tipo==='tarea'&&x.responsable&&x.responsable!==me.id?`<small> · ${esc(agNom(x.responsable))}</small>`:''}${x.tipo==='tarea'&&x.creado_por!==me.id?`<small> · de ${esc(agNom(x.creado_por))}</small>`:''}</span></button>`};
+  <span class="agt">${x.hora?`<b>${x.hora.slice(0,5)}</b> `:''}${esc(x.titulo)}${x.tipo==='tarea'&&x.responsable&&x.responsable!==me.id?`<small> · ${esc(agNom(x.responsable))}</small>`:''}${x.creado_por!==me.id?`<small> · de ${esc(agNom(x.creado_por))}</small>`:''}</span></button>`};
 /* ---- tabla de tareas (v42: punto de prioridad, vencimiento sin color con relojito) ---- */
 const AGRELOJ='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 /* fecha que cuenta para una tarea: la suya, o en las repetidas la próxima sin hacer */
@@ -2679,12 +2705,13 @@ function rAgT(){const box=$('#agbox'),q=$('#agtq').value,e=$('#agte').value,t=($
   box.innerHTML=rows.length?`<div class="tw"><table class="stack agtt"><thead><tr><th>Tarea</th><th>Responsable</th>${varias?'<th>Área</th>':''}<th>Vence</th><th>Hecha</th><th>Asignó</th></tr></thead><tbody>
    ${rows.map(({x,v,ok,rep})=>`<tr class="${ok?'ok':''}"><td><div class="agtn"><span class="pdot ${esc(x.prioridad)}" title="Prioridad ${esc(AGPRI.find(p=>p[0]===x.prioridad)?.[1]||'')}"></span><button type="button" data-agi="${esc(x.id)}" data-f="${v}">${esc(x.titulo)}${rep?' <span class="tag">Se repite</span>':''}</button></div></td>
     <td>${esc(agNom(x.responsable))}</td>${varias?`<td>${esc(areaNom(x.area))}</td>`:''}<td>${ok?`<span class="muted small">${x.hecha_en?'Hecha el '+fd(x.hecha_en.slice(0,10)):'Hecha'}</span>`:agVenceTxt(v)}</td>
-    <td>${rep&&ok?'<span class="muted small">Todas hechas</span>':`<input type="checkbox" data-agok="${esc(x.id)}" data-f="${v}"${ok?' checked':''} aria-label="Marcar hecha: ${esc(x.titulo)}"${x.responsable===me.id||x.creado_por===me.id||isSuper()?'':' disabled'}>`}</td>
+    <td>${rep&&ok?'<span class="muted small">Todas hechas</span>':`<input type="checkbox" data-agok="${esc(x.id)}" data-f="${v}"${ok?' checked':''} aria-label="Marcar hecha: ${esc(x.titulo)}"${agPerm(x)==='ver'?' disabled':''}>`}</td>
     <td>${esc(agNom(x.creado_por))}</td></tr>`).join('')}</tbody></table></div>
    <p class="small muted">${rows.length} ${rows.length===1?'tarea':'tareas'}. El punto de color es la prioridad: rojo urgente, amarillo media, verde sin urgencia.</p>`
    :`<p class="empty">${e==='pend'?'No hay tareas pendientes con este filtro.':'No hay tareas con este filtro.'}</p>`;
   lockAg()}
-function rAg(){const box=$('#agbox');if(!box)return;
+const agCuantos=x=>AGS.filter(s=>s.dueno===me.id&&s.item_id===x.id).length;
+function rAg(){const box=$('#agbox');if(!box)return;rAgVer();
   $$('#agtab button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tab===AGTAB));$('#agcalc').style.display=AGTAB==='cal'?'contents':'none';$('#agtfil').style.display=AGTAB==='tareas'?'flex':'none';
   if(AGTAB==='tareas')return rAgT();const[a,b]=agRango(),m=agPorDia(a,b),hoy=hoyI();
   $$('#agvista button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===AGV));
@@ -2694,9 +2721,9 @@ function rAg(){const box=$('#agbox');if(!box)return;
       return `<div class="agd${f===hoy?' hoy':''}"><h4><button type="button" class="lnk" data-agdia="${f}">${AGDS[i]} ${pd(f).getDate()}</button><button type="button" class="agmas" data-agnew="${f}" aria-label="Agregar el ${fd(f)}">+</button></h4>${it.map(x=>agChip(x,f)).join('')||'<p class="muted small" style="margin:4px 0">Libre</p>'}</div>`}).join('')}</div>`}
   else if(AGV==='dia'){const it=m[AGF]||[];
     box.innerHTML=`<div class="card">${it.map(x=>{const ok=agHecha(x,AGF),puedeCerrar=x.tipo==='tarea';
-      return `<div class="agrow${ok?' ok':''}">${puedeCerrar?`<input type="checkbox" data-agok="${esc(x.id)}" data-f="${AGF}"${ok?' checked':''} aria-label="Marcar hecha">`:'<span class="evm" aria-hidden="true">◆</span>'}
+      return `<div class="agrow${ok?' ok':''}">${puedeCerrar?`<input type="checkbox" data-agok="${esc(x.id)}" data-f="${AGF}"${ok?' checked':''}${agPerm(x)==='ver'?' disabled':''} aria-label="Marcar hecha">`:'<span class="evm" aria-hidden="true">◆</span>'}
         <button type="button" class="agrb" data-agi="${esc(x.id)}" data-f="${AGF}"><b>${x.hora?x.hora.slice(0,5)+' · ':''}${esc(x.titulo)}</b>
-        <span class="muted small">${[x.tipo==='tarea'?'Tarea'+(x.responsable?' de '+agNom(x.responsable):''):'Evento',x.lugar,x.tipo==='tarea'&&x.creado_por!==me.id?'te la asignó '+agNom(x.creado_por):'',(window.__MIS_AREAS||[]).length>1?areaNom(x.area):''].filter(Boolean).map(esc).join(' · ')}</span>
+        <span class="muted small">${[x.tipo==='tarea'?'Tarea'+(x.responsable?' de '+agNom(x.responsable):''):'Evento',x.lugar,x.creado_por!==me.id?(x.tipo==='tarea'&&x.responsable===me.id?'te la asignó ':'de ')+agNom(x.creado_por):agCuantos(x)?'compartido':'',(window.__MIS_AREAS||[]).length>1?areaNom(x.area):''].filter(Boolean).map(esc).join(' · ')}</span>
         ${x.nota?`<span class="small">${esc(x.nota)}</span>`:''}</button>${x.tipo==='tarea'?`<span class="pdot ${esc(x.prioridad)}" aria-hidden="true"></span>`:''}</div>`}).join('')||'<p class="empty">No tenés nada para este día.</p>'}
       <button type="button" class="btn" data-agnew="${AGF}" style="margin-top:12px">+ Agregar a este día</button></div>`}
   else{const mes=d.getMonth();let h=AGDS.map(x=>`<div class="agmh">${x}</div>`).join('');
@@ -2711,11 +2738,11 @@ const agAreas=()=>{const mis=window.__MIS_AREAS||[];return AREA&&AREA!=='*'?[ARE
 function abrirAg(x,f){agCur=x?{...x}:{tipo:'tarea',titulo:'',fecha:f||AGF,hora:null,lugar:'',responsable:me.id,prioridad:'media',area:agAreas()[0]||'',nota:'',persona_id:null,cuadrilla_id:null,repeticion:'no',aviso:'1d'};
   agCur._dia=f||agCur.fecha;rAgForm();$('#agdr').classList.add('on');$('#agdr').setAttribute('aria-hidden','false');setTimeout(()=>$('#agform [name=titulo]')?.focus(),50)}
 function cerrarAg(){$('#agdr').classList.remove('on');$('#agdr').setAttribute('aria-hidden','true');agCur=null}
-function rAgForm(){const x=agCur,nuevo=!x.id,duenio=nuevo||x.creado_por===me.id||isSuper(),resp=!nuevo&&x.responsable===me.id,
-    ro=duenio?'':' disabled',areas=agAreas(),usr=(AGU||[]).filter(u=>u.rol==='superadmin'||(u.areas||[]).includes(x.area)||u.user_id===me.id),
+function rAgForm(){if(agCur._cal)return rAgCal();const x=agCur,nuevo=!x.id,perm=agPerm(x),duenio=perm==='dueno'||perm==='editar',resp=!nuevo&&x.responsable===me.id,
+    sh=agShare(x),mio=nuevo||x.creado_por===me.id,ro=duenio?'':' disabled',areas=agAreas(),usr=(AGU||[]).filter(u=>u.rol==='superadmin'||(u.areas||[]).includes(x.area)||u.user_id===me.id),
     pers=x.area===AREA?P.filter(p=>activa(p)):[],cus=x.area===AREA?C:[],rep=x.repeticion&&x.repeticion!=='no',ok=agHecha(x,x._dia);
   $('#agform').innerHTML=`<div class="hd"><div><h2 id="agh">${nuevo?'Nuevo en la agenda':esc(x.titulo)}</h2><div class="muted">${nuevo?'Elegí si es una tarea o un evento':(x.tipo==='tarea'?'Tarea':'Evento')+' · cargó '+esc(agNom(x.creado_por))}</div></div><button type="button" class="btn" id="agcerrar" aria-label="Cerrar">✕</button></div>
-   ${!duenio?`<p class="note">${resp?'Te la asignaron. Podés marcarla hecha; para cambiar otra cosa, hablá con quien la cargó.':'Solo quien la cargó la puede cambiar.'}</p>`:''}
+   ${perm==='editar'?`<p class="note">${esc(agNom(x.creado_por))} te lo compartió para editar. Podés cambiarlo, pero no borrarlo.</p>`:!duenio?`<p class="note">${resp?'Te la asignaron. Podés marcarla hecha; para cambiar otra cosa, hablá con quien la cargó.':sh==='ver'?esc(agNom(x.creado_por))+' te lo compartió para ver. Solo quien lo cargó lo puede cambiar.':'Lo ves porque administrás el área. Solo quien lo cargó lo puede cambiar.'}</p>`:''}
    <div class="f">
     <label>Tipo<span class="gzoom" style="margin-top:4px"><button type="button" data-agtipo="tarea" aria-pressed="${x.tipo==='tarea'}"${ro}>Tarea</button><button type="button" data-agtipo="evento" aria-pressed="${x.tipo==='evento'}"${ro}>Evento</button></span></label>
     <label style="grid-column:1/-1">${x.tipo==='tarea'?'Qué hay que hacer':'Qué es'}<input name="titulo" maxlength="200" value="${esc(x.titulo)}" required${ro}></label>
@@ -2730,20 +2757,50 @@ function rAgForm(){const x=agCur,nuevo=!x.id,duenio=nuevo||x.creado_por===me.id|
     <label style="grid-column:1/-1">Nota (opcional)<textarea name="nota" rows="3"${ro}>${esc(x.nota||'')}</textarea></label>
    </div>
    ${rep?`<p class="small muted">Se repite (${esc(x.repeticion)}). Estás viendo el ${fd(x._dia)}.</p>`:''}
-   ${!nuevo&&x.tipo==='tarea'&&(duenio||resp)?`<label class="ck1" style="margin-top:12px;display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="agok"${ok?' checked':''} style="width:22px;min-height:22px"> Hecha${rep?' el '+fd(x._dia):''}</label>`:''}
+   ${mio?agShBloque(x):''}
+   ${!nuevo&&x.tipo==='tarea'&&perm!=='ver'?`<label class="ck1" style="margin-top:12px;display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="agok"${ok?' checked':''} style="width:22px;min-height:22px"> Hecha${rep?' el '+fd(x._dia):''}</label>`:''}
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 28px">${duenio?`<button type="submit" class="btn p">Guardar</button>`:''}
     ${!nuevo&&(x.creado_por===me.id||isSuper())?`<button type="button" class="btn d" id="agdel">Eliminar</button>`:''}</div>`}
-function agLeer(){const g=n=>$(`#agform [name=${n}]`)?.value;const x=agCur;
+/* ---- compartir (v42 3.3): un ítem o toda mi agenda, con un usuario o un área, para ver o editar; ver por defecto ---- */
+const AGPERM=[['ver','Solo ver'],['editar','Puede editar']];
+const agShNom=s=>s.usuario?agNom(s.usuario):'Área '+areaNom(s.area);
+const agShFila=(s,k)=>`<div class="agshr"><span>${esc(agShNom(s))}</span><select data-shp="${esc(k)}" aria-label="Permiso de ${esc(agShNom(s))}">${opt(AGPERM,s.permiso)}</select><button type="button" class="btn" data-shq="${esc(k)}" aria-label="Dejar de compartir con ${esc(agShNom(s))}">Quitar</button></div>`;
+function agShAgregar(){const us=(AGU||[]).filter(u=>u.user_id!==me.id).map(u=>[`u:${u.user_id}`,u.nombre]),ar=AR.map(a=>[`a:${a.id}`,'Área '+a.nombre]);
+  return `<div class="agshadd"><select id="agshd" aria-label="Con quién compartir"><option value="">Elegí un usuario o un área</option>${us.length?`<optgroup label="Usuarios">${opt(us,'')}</optgroup>`:''}${ar.length?`<optgroup label="Áreas">${opt(ar,'')}</optgroup>`:''}</select>
+   <select id="agshp" aria-label="Permiso">${opt(AGPERM,'ver')}</select><button type="button" class="btn" id="agsha">Compartir</button></div>`}
+function agShBloque(x){const lst=x.id?AGS.filter(s=>s.dueno===me.id&&s.item_id===x.id):(x._sh||[]),todo=AGS.filter(s=>s.dueno===me.id&&!s.item_id);
+  return `<div class="agsh"><h3>Compartir</h3>
+   ${todo.length?`<p class="small muted">Toda tu agenda ya la ven: ${todo.map(s=>esc(agShNom(s))+(s.permiso==='editar'?' (puede editar)':'')).join(', ')}.</p>`:''}
+   ${lst.map((s,i)=>agShFila(s,x.id?s.id:'n'+i)).join('')||'<p class="small muted">Por ahora lo ves vos'+(x.responsable&&x.responsable!==me.id?' y el responsable':'')+'.</p>'}
+   ${agShAgregar()}</div>`}
+function rAgCal(){const lst=AGS.filter(s=>s.dueno===me.id&&!s.item_id);
+  $('#agform').innerHTML=`<div class="hd"><div><h2 id="agh">Compartir mi agenda</h2><div class="muted">Quien elijas ve todo lo que cargás en tu agenda</div></div><button type="button" class="btn" id="agcerrar" aria-label="Cerrar">✕</button></div>
+   <p class="small muted">Con "Puede editar" también lo puede cambiar, pero no borrar. Para compartir una sola tarea o evento, abrilo y usá Compartir.</p>
+   <div class="agsh" style="border-top:0;margin-top:6px">${lst.map(s=>agShFila(s,s.id)).join('')||'<p class="small muted">Tu agenda no está compartida con nadie.</p>'}${agShAgregar()}</div>`}
+async function agShAccion(e){const x=agCur,sb=SBc();
+  const q=e.target.closest('[data-shq]');if(q){const k=q.dataset.shq;
+    if(k[0]==='n'&&!x.id){x._sh.splice(+k.slice(1),1);agLeer();return rAgForm()}
+    const{error}=await sb.from('agenda_compartidos').delete().eq('id',k);if(error)return toast('No se pudo quitar');toast('Ya no se comparte');await agCargarSh();rAgForm();return rAg()}
+  if(!e.target.closest('#agsha'))return false;const d=$('#agshd').value,pm=$('#agshp').value||'ver';if(!d)return toast('Elegí con quién compartir');
+  const s={usuario:d[0]==='u'?d.slice(2):null,area:d[0]==='a'?d.slice(2):null,permiso:pm};
+  if(!x._cal&&!x.id){x._sh=x._sh||[];if(x._sh.some(o=>o.usuario===s.usuario&&o.area===s.area))return toast('Ya está en la lista');agLeer();x._sh.push(s);return rAgForm()}
+  if(!x._cal)agLeer();const{error}=await sb.from('agenda_compartidos').insert({...s,item_id:x._cal?null:x.id});
+  if(error)return toast(error.code==='23505'?'Ya está compartido con '+agShNom(s):'No se pudo compartir');
+  toast('Compartido con '+agShNom(s));await agCargarSh();rAgForm();rAg()}
+async function agShPermiso(el){const k=el.dataset.shp,x=agCur;if(k[0]==='n'&&!x.id){x._sh[+k.slice(1)].permiso=el.value;return}
+  const{error}=await SBc().from('agenda_compartidos').update({permiso:el.value}).eq('id',k);if(error)return toast('No se pudo cambiar');toast(el.value==='editar'?'Ahora puede editar':'Ahora solo ve');await agCargarSh()}
+function agLeer(){if(agCur._cal)return;const g=n=>$(`#agform [name=${n}]`)?.value;const x=agCur;
   x.titulo=(g('titulo')||'').trim();x.fecha=g('fecha')||x.fecha;x.hora=g('hora')||null;
   if(x.tipo==='evento'){x.lugar=(g('lugar')||'').trim()||null;x.responsable=null}else{x.responsable=g('responsable')||me.id;x.prioridad=g('prioridad')||'media'}
   if(g('area'))x.area=g('area');if($('#agform [name=persona_id]'))x.persona_id=g('persona_id')||null;if($('#agform [name=cuadrilla_id]'))x.cuadrilla_id=g('cuadrilla_id')||null;
   x.nota=(g('nota')||'').trim()||null}
 const AGCOLS=['tipo','titulo','fecha','hora','lugar','responsable','prioridad','area','persona_id','cuadrilla_id','nota','repeticion','repetir_hasta','aviso'];
 const agMsg=e=>/área/.test(e?.message||'')?e.message:/hecha o pendiente/.test(e?.message||'')?e.message:/responsable/.test(e?.message||'')?e.message:'No se pudo guardar';
-async function agGuardar(){const sb=SBc();if(!sb)return;agLeer();const x=agCur;if(!x.titulo)return toast('Poné qué es');if(!x.area)return toast('Elegí un área arriba');
+async function agGuardar(){const sb=SBc();if(!sb||agCur?._cal)return;agLeer();const x=agCur;if(!x.titulo)return toast('Poné qué es');if(!x.area)return toast('Elegí un área arriba');
   const body=Object.fromEntries(AGCOLS.map(k=>[k,x[k]??null]));body.repeticion=body.repeticion||'no';body.aviso=body.aviso||'1d';body.prioridad=body.prioridad||'media';
-  const r=x.id?await sb.from('agenda').update(body).eq('id',x.id):await sb.from('agenda').insert(body);
-  if(r.error)return toast(agMsg(r.error));toast(x.id?'Cambios guardados':(x.tipo==='tarea'?'Tarea agregada':'Evento agregado'));cerrarAg();cargarAg()}
+  const r=x.id?await sb.from('agenda').update(body).eq('id',x.id):await sb.from('agenda').insert(body).select('id').single();
+  if(r.error)return toast(agMsg(r.error));
+  if(!x.id&&x._sh?.length&&r.data?.id){const{error}=await sb.from('agenda_compartidos').insert(x._sh.map(s=>({...s,item_id:r.data.id})));if(error)toast('Se guardó, pero no se pudo compartir')}toast(x.id?'Cambios guardados':(x.tipo==='tarea'?'Tarea agregada':'Evento agregado'));cerrarAg();cargarAg()}
 async function agMarcar(id,f,val){const sb=SBc(),x=AGI.find(i=>i.id===id);if(!sb||!x)return;
   const rep=x.repeticion&&x.repeticion!=='no',body=rep?{hechas:val?[...new Set([...(x.hechas||[]),f])]:(x.hechas||[]).filter(d=>d!==f)}:{estado:val?'hecha':'pendiente'};
   const{error}=await sb.from('agenda').update(body).eq('id',id);if(error)return toast(agMsg(error));
@@ -2754,15 +2811,18 @@ $('#agvista').addEventListener('click',e=>{const b=e.target.closest('[data-v]');
 $('#agprev').addEventListener('click',()=>agMover(-1));$('#agnext').addEventListener('click',()=>agMover(1));
 $('#aghoy').addEventListener('click',()=>{AGF=hoyI();cargarAg()});
 $('#agnuevo').addEventListener('click',()=>abrirAg(null,AGV==='dia'?AGF:hoyI()));
+$('#agcomp').addEventListener('click',()=>{agCur={_cal:true};rAgCal();$('#agdr').classList.add('on');$('#agdr').setAttribute('aria-hidden','false')});
+$('#agver').addEventListener('change',e=>{AGQ=e.target.value;if(AGQ!=='mia')$('#agtq').value='todas';rAg()});
 $('#agbox').addEventListener('click',e=>{const n=e.target.closest('[data-agnew]');if(n)return abrirAg(null,n.dataset.agnew);
   const i=e.target.closest('[data-agi]');if(i){const x=AGI.find(y=>y.id===i.dataset.agi);if(x)abrirAg(x,i.dataset.f);return}
   const d=e.target.closest('[data-agdia]');if(d){AGF=d.dataset.agdia;AGV='dia';cargarAg()}});
 $('#agbox').addEventListener('change',e=>{const c=e.target.closest('[data-agok]');if(c)agMarcar(c.dataset.agok,c.dataset.f,c.checked)});
 $('#agform').addEventListener('click',async e=>{if(e.target.closest('#agcerrar'))return cerrarAg();
+  if(e.target.closest('[data-shq],#agsha'))return agShAccion(e);
   const t=e.target.closest('[data-agtipo]');if(t){agLeer();agCur.tipo=t.dataset.agtipo;if(agCur.tipo==='tarea'&&!agCur.responsable)agCur.responsable=me.id;rAgForm();return}
   const d=e.target.closest('#agdel');if(d){if(d.dataset.ok!=='1'){d.dataset.ok='1';d.textContent='¿Seguro? Eliminar';return}
     const{error}=await SBc().from('agenda').delete().eq('id',agCur.id);if(error)return toast('No se pudo eliminar');toast('Eliminado');cerrarAg();cargarAg()}});
-$('#agform').addEventListener('change',e=>{if(e.target.id==='agok')agMarcar(agCur.id,agCur._dia,e.target.checked);else if(e.target.name==='area'){agLeer();rAgForm()}});
+$('#agform').addEventListener('change',e=>{if(e.target.dataset.shp)return agShPermiso(e.target);if(e.target.id==='agok')agMarcar(agCur.id,agCur._dia,e.target.checked);else if(e.target.name==='area'){agLeer();rAgForm()}});
 $('#agform').addEventListener('submit',e=>{e.preventDefault();agGuardar()});
 $('#agdr').addEventListener('click',e=>{if(e.target.id==='agdr')cerrarAg()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#agdr').classList.contains('on'))cerrarAg()});
