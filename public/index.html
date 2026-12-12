@@ -258,6 +258,11 @@ body.nocost .costo{display:none!important}
 .agmc.fuera{opacity:.45}.agmc.hoy{box-shadow:0 0 0 2px var(--sage)}
 .agmn{font-weight:700;font-size:13px}
 .agml{display:flex;gap:4px;align-items:flex-start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agml .pdot{margin-top:4px}
+#agtfil{gap:10px;flex-wrap:wrap;flex:1 1 auto}
+.agtt td{vertical-align:top}.agtt .agtn{display:flex;gap:8px;align-items:flex-start}.agtt .agtn button{background:none;border:0;padding:0;font:600 15px Manrope,system-ui,sans-serif;color:var(--ink);text-align:left;cursor:pointer}
+.agtt tr.ok .agtn button{text-decoration:line-through;opacity:.55}
+.agtt input[type=checkbox]{width:24px;min-height:24px}
+.agv{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}.agv svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;flex:0 0 14px}.agv.urg{font-weight:800}
 @media(max-width:860px){.agw{grid-template-columns:1fr}.agd{min-height:0}.agmc{min-height:58px}.agml{font-size:0;gap:2px}.agml .pdot,.agml .evm{font-size:10px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?.dataset.t||h?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -322,11 +327,17 @@ body.nocost .costo{display:none!important}
 
   <section class="sec" id="s-agenda">
     <div class="bar">
+      <span class="gzoom" id="agtab"><button type="button" data-tab="cal" aria-pressed="true">Calendario</button><button type="button" data-tab="tareas" aria-pressed="false">Tareas</button></span>
+      <span id="agcalc" style="display:contents">
       <span class="gzoom" id="agvista"><button type="button" data-v="semana" aria-pressed="true">Semana</button><button type="button" data-v="dia" aria-pressed="false">Día</button><button type="button" data-v="mes" aria-pressed="false">Mes</button></span>
       <button type="button" class="btn" id="agprev" aria-label="Anterior">‹</button>
       <b id="agper" style="align-self:center;min-width:150px;text-align:center;font-size:17px"></b>
       <button type="button" class="btn" id="agnext" aria-label="Siguiente">›</button>
-      <button type="button" class="btn" id="aghoy">Hoy</button>
+      <button type="button" class="btn" id="aghoy">Hoy</button></span>
+      <span id="agtfil" style="display:none">
+      <select id="agtq" aria-label="De quién" style="flex:1 1 150px;width:auto"><option value="mias">Mis tareas</option><option value="asigne">Asigné yo</option><option value="todas">Todas</option></select>
+      <select id="agte" aria-label="Estado" style="flex:1 1 140px;width:auto"><option value="pend">Pendientes</option><option value="hechas">Hechas</option><option value="todas">Todas</option></select>
+      <input type="search" id="agts" placeholder="Buscar tarea" style="flex:1 1 160px;width:auto"></span>
       <button type="button" class="btn p" id="agnuevo">+ Nuevo</button>
     </div>
     <div id="agbox"><p class="note">Cargando…</p></div>
@@ -2625,7 +2636,7 @@ $('#hcsv').addEventListener('click',()=>{if(!histRows.length)return toast('No ha
 /* ---------- AGENDA (v42 §3) ---------- */
 const AGPRI=[['urgente','Urgente'],['media','Media'],['baja','Sin urgencia']];
 const AGDS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-let AGV='semana',AGF=hoyI(),AGI=[],AGU=null,agCanal=null,agTmr=null,agCur=null;
+let AGTAB='cal',AGV='semana',AGF=hoyI(),AGI=[],AGU=null,agCanal=null,agTmr=null,agCur=null;
 const agLunes=s=>{const d=pd(s),w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return iso(d)};
 const agRango=()=>{if(AGV==='dia')return[AGF,AGF];if(AGV==='semana'){const a=agLunes(AGF);return[a,masD(a,6)]}
   const d=pd(AGF),a=new Date(d.getFullYear(),d.getMonth(),1),b=new Date(d.getFullYear(),d.getMonth()+1,0);return[agLunes(iso(a)),masD(agLunes(iso(b)),6)]};
@@ -2644,7 +2655,7 @@ function agPorDia(a,b){const m={};for(const x of agMias())for(const f of agDias(
   for(const k in m)m[k].sort((p,q)=>(p.hora||'99').localeCompare(q.hora||'99')||p.titulo.localeCompare(q.titulo));return m}
 async function cargarAg(){const sb=SBc();if(!sb||!me.id)return;const[a,b]=agRango();
   if(!AGU){const{data}=await sb.rpc('agenda_usuarios');AGU=data||[]}
-  const{data,error}=await sb.from('agenda').select('*').lte('fecha',b).or(`repeticion.neq.no,fecha.gte.${a}`);
+  const{data,error}=AGTAB==='tareas'?await sb.from('agenda').select('*').eq('tipo','tarea'):await sb.from('agenda').select('*').lte('fecha',b).or(`repeticion.neq.no,fecha.gte.${a}`);
   if(error){$('#agbox').innerHTML=`<p class="empty">No se pudo leer la agenda.</p>`;return}
   AGI=data||[];rAg();subAg()}
 function subAg(){const sb=SBc();if(!sb||agCanal)return;
@@ -2652,7 +2663,30 @@ function subAg(){const sb=SBc();if(!sb||agCanal)return;
 const agChip=(x,f)=>{const ok=agHecha(x,f);return `<button type="button" class="agi${x.tipo==='evento'?' ev':''}${ok?' ok':''}" data-agi="${esc(x.id)}" data-f="${f}">
   ${x.tipo==='tarea'?`<span class="pdot ${esc(x.prioridad)}" title="Prioridad ${esc(AGPRI.find(p=>p[0]===x.prioridad)?.[1]||'')}"></span>`:'<span class="evm" aria-hidden="true">◆</span>'}
   <span class="agt">${x.hora?`<b>${x.hora.slice(0,5)}</b> `:''}${esc(x.titulo)}${x.tipo==='tarea'&&x.responsable&&x.responsable!==me.id?`<small> · ${esc(agNom(x.responsable))}</small>`:''}${x.tipo==='tarea'&&x.creado_por!==me.id?`<small> · de ${esc(agNom(x.creado_por))}</small>`:''}</span></button>`};
-function rAg(){const box=$('#agbox');if(!box)return;const[a,b]=agRango(),m=agPorDia(a,b),hoy=hoyI();
+/* ---- tabla de tareas (v42: punto de prioridad, vencimiento sin color con relojito) ---- */
+const AGRELOJ='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+/* fecha que cuenta para una tarea: la suya, o en las repetidas la próxima sin hacer */
+function agVence(x){if(!x.repeticion||x.repeticion==='no')return x.fecha;const hoy=hoyI(),fin=masD(hoy,400),ds=agDias(x,x.fecha,fin),h=x.hechas||[];
+  return ds.find(f=>f<hoy&&!h.includes(f))||ds.find(f=>f>=hoy&&!h.includes(f))||null}
+function agVenceTxt(f){const n=Math.round((pd(f)-today())/864e5);
+  if(n<0)return`<span class="agv urg">${AGRELOJ}Vencida hace ${-n} ${n===-1?'día':'días'}</span>`;
+  if(n===0)return`<span class="agv urg">${AGRELOJ}Vence hoy</span>`;
+  return`<span class="agv">${AGRELOJ}${n===1?'Vence mañana':'Vence el '+pd(f).toLocaleDateString('es-UY',{weekday:'short',day:'2-digit',month:'2-digit'})}</span>`}
+function rAgT(){const box=$('#agbox'),q=$('#agtq').value,e=$('#agte').value,t=($('#agts').value||'').trim().toLowerCase(),varias=(window.__MIS_AREAS||[]).length>1,PR={urgente:0,media:1,baja:2};
+  const rows=agMias().filter(x=>x.tipo==='tarea').map(x=>{const rep=x.repeticion&&x.repeticion!=='no',v=agVence(x),ok=rep?!v:x.estado==='hecha';return{x,v:v||x.fecha,ok,rep}})
+    .filter(({x,ok})=>(q==='mias'?x.responsable===me.id:q==='asigne'?x.creado_por===me.id&&x.responsable!==me.id:true)&&(e==='pend'?!ok:e==='hechas'?ok:true)&&(!t||x.titulo.toLowerCase().includes(t)||(x.nota||'').toLowerCase().includes(t)))
+    .sort((a,b)=>a.ok-b.ok||(a.ok?String(b.x.hecha_en||b.v).localeCompare(String(a.x.hecha_en||a.v)):a.v.localeCompare(b.v)||PR[a.x.prioridad]-PR[b.x.prioridad]));
+  box.innerHTML=rows.length?`<div class="tw"><table class="stack agtt"><thead><tr><th>Tarea</th><th>Responsable</th>${varias?'<th>Área</th>':''}<th>Vence</th><th>Hecha</th><th>Asignó</th></tr></thead><tbody>
+   ${rows.map(({x,v,ok,rep})=>`<tr class="${ok?'ok':''}"><td><div class="agtn"><span class="pdot ${esc(x.prioridad)}" title="Prioridad ${esc(AGPRI.find(p=>p[0]===x.prioridad)?.[1]||'')}"></span><button type="button" data-agi="${esc(x.id)}" data-f="${v}">${esc(x.titulo)}${rep?' <span class="tag">Se repite</span>':''}</button></div></td>
+    <td>${esc(agNom(x.responsable))}</td>${varias?`<td>${esc(areaNom(x.area))}</td>`:''}<td>${ok?`<span class="muted small">${x.hecha_en?'Hecha el '+fd(x.hecha_en.slice(0,10)):'Hecha'}</span>`:agVenceTxt(v)}</td>
+    <td>${rep&&ok?'<span class="muted small">Todas hechas</span>':`<input type="checkbox" data-agok="${esc(x.id)}" data-f="${v}"${ok?' checked':''} aria-label="Marcar hecha: ${esc(x.titulo)}"${x.responsable===me.id||x.creado_por===me.id||isSuper()?'':' disabled'}>`}</td>
+    <td>${esc(agNom(x.creado_por))}</td></tr>`).join('')}</tbody></table></div>
+   <p class="small muted">${rows.length} ${rows.length===1?'tarea':'tareas'}. El punto de color es la prioridad: rojo urgente, amarillo media, verde sin urgencia.</p>`
+   :`<p class="empty">${e==='pend'?'No hay tareas pendientes con este filtro.':'No hay tareas con este filtro.'}</p>`;
+  lockAg()}
+function rAg(){const box=$('#agbox');if(!box)return;
+  $$('#agtab button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tab===AGTAB));$('#agcalc').style.display=AGTAB==='cal'?'contents':'none';$('#agtfil').style.display=AGTAB==='tareas'?'flex':'none';
+  if(AGTAB==='tareas')return rAgT();const[a,b]=agRango(),m=agPorDia(a,b),hoy=hoyI();
   $$('#agvista button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===AGV));
   const d=pd(AGF);
   $('#agper').textContent=AGV==='dia'?d.toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'}):AGV==='mes'?d.toLocaleDateString('es-UY',{month:'long',year:'numeric'}):`${fd(a).slice(0,5)} al ${fd(b).slice(0,5)}`;
@@ -2713,7 +2747,9 @@ async function agGuardar(){const sb=SBc();if(!sb)return;agLeer();const x=agCur;i
 async function agMarcar(id,f,val){const sb=SBc(),x=AGI.find(i=>i.id===id);if(!sb||!x)return;
   const rep=x.repeticion&&x.repeticion!=='no',body=rep?{hechas:val?[...new Set([...(x.hechas||[]),f])]:(x.hechas||[]).filter(d=>d!==f)}:{estado:val?'hecha':'pendiente'};
   const{error}=await sb.from('agenda').update(body).eq('id',id);if(error)return toast(agMsg(error));
-  Object.assign(x,body);if(agCur?.id===id)Object.assign(agCur,body);rAg();toast(val?'Marcada hecha':'Vuelve a pendiente')}
+  Object.assign(x,body);if(agCur?.id===id)Object.assign(agCur,body);rAg();cargarAg();toast(val?'Marcada hecha':'Vuelve a pendiente')}
+$('#agtab').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||b.dataset.tab===AGTAB)return;AGTAB=b.dataset.tab;cargarAg()});
+['#agtq','#agte','#agts'].forEach(x=>$(x).addEventListener('input',()=>rAgT()));
 $('#agvista').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;AGV=b.dataset.v;cargarAg()});
 $('#agprev').addEventListener('click',()=>agMover(-1));$('#agnext').addEventListener('click',()=>agMover(1));
 $('#aghoy').addEventListener('click',()=>{AGF=hoyI();cargarAg()});
