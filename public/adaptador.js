@@ -40,6 +40,7 @@ async function leer(col,filtros){
     const{data,error}=await q;if(error)throw err(error);
     return data.map(r=>snap(r.user_id,col==='usuarios'?{rol:r.rol,cuadrillaId:r.cuadrilla_id,areas:r.areas,permisos:r.permisos}:{pedido:r.creado}))}
   if(col==='partes')return juntar((await leer('novedades',filtros)).map(s=>s.data()));
+  if(col==='personal'){const{data,error}=await SB.rpc('leer_personal',{p_area:conArea(col)?AREA:null});if(error)throw err(error);return data.map(r=>snap(r.id,r.data))}
   let q=SB.from('app_docs').select('id,data').eq('col',col);if(conArea(col))q=q.eq('data->>area',AREA);
   for(const[f,op,v]of filtros){const m=OPS[op];if(!m)throw{code:'invalid_argument',message:'Operador '+op};q=q[m]('data->>'+f,v)}
   const{data,error}=await q;if(error)throw err(error);return data.map(r=>snap(idApp(col,r.id),r.data))}
