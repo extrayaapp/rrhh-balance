@@ -1,7 +1,7 @@
 {
-  // App RRHH Balance - Reverdecer Este
+  // Faena - Reverdecer Este (antes rrhh-c14)
   // Cloudflare la publica sola cada vez que cambia este repositorio.
-  "name": "rrhh-c14",
+  "name": "faena",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./public"
