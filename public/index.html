@@ -1696,9 +1696,9 @@ async function genOI(t){
   else if(t==='talles'){
     const act=P.filter(p=>activa(p)),cols=UNIF,tot={};for(const[k]of cols){tot[k]={};for(const p of act){const v=String(p.uniforme?.[k]??'').trim();if(v)tot[k][v]=(tot[k][v]||0)+1}}
     const sin=act.filter(p=>!cols.some(([k])=>p.uniforme?.[k]));
-    html=`<div class="grid3" style="gap:14px;margin-bottom:14px">${cols.map(([k,t])=>`<div class="card"><h3 style="margin-bottom:8px">${t}</h3>${Object.entries(tot[k]).sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})).map(([v,n])=>`<div style="display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid var(--line)"><span>Talle ${esc(v)}</span><b>${n}</b></div>`).join('')||'<p class="muted small">Sin datos</p>'}</div>`).join('')}</div>
-      <h3 style="margin:6px 0 8px">Por persona</h3>${tablaOI(['Persona',...cols.map(c=>c[1])],act.sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>[nomCelda(p),...cols.map(([k])=>p.uniforme?.[k]||'—')]))}
-      ${sin.length?`<p class="small muted">Sin talles cargados: ${esc(sin.map(full).join(', '))}. Se completan en la ficha de cada uno.</p>`:''}`;
+    html=`${tablaOI(['Persona',...cols.map(c=>c[1])],act.sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>[nomCelda(p),...cols.map(([k])=>p.uniforme?.[k]||'—')]))}
+      ${sin.length?`<p class="small muted">Sin talles cargados: ${esc(sin.map(full).join(', '))}. Se completan en la ficha de cada uno.</p>`:''}
+      <details style="margin-top:14px"><summary>Cuántos hay de cada talle</summary><div class="grid3" style="gap:14px;margin-top:10px">${cols.map(([k,t])=>`<div class="card"><h3 style="margin-bottom:8px">${t}</h3>${Object.entries(tot[k]).sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})).map(([v,n])=>`<div style="display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid var(--line)"><span>Talle ${esc(v)}</span><b>${n}</b></div>`).join('')||'<p class="muted small">Sin datos</p>'}</div>`).join('')}</div></details>`;
     csv=[['Persona','Cuadrilla',...cols.map(c=>c[1])],...act.map(p=>[full(p),cuad(p.cuadrillaId)?.nombre||'',...cols.map(([k])=>p.uniforme?.[k]||'')])]}
   else if(t==='cert'){
     const y=(h||iso(today())).slice(0,4),ini=y+'-01-01',fin=y+'-12-31',hoy=iso(today()),M={};
