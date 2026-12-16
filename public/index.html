@@ -1839,7 +1839,7 @@ function juntarN(lista){const items={};for(const n of [...lista].sort((a,b)=>Str
     if(NUMQ.includes(c))it[c]=(+it[c]||0)+(+v||0);else if(['motivo','obs','nota'].includes(c))it[c]=[it[c],v].filter(Boolean).join(' · ');else it[c]=v}}return items}
 const puedoN=n=>puede('editar_otros')||(n.por===me.id&&puede('editar_propias'));
 function subQ(){if(!db)return;const f=$('#qf').value||iso(today());if(f===qFecha&&unsubQ)return;qFecha=f;unsubQ?.();QN=[];
-  unsubQ=db.collection('novedades').where('fecha','==',f).onSnapshot(s=>{QN=s.docs.map(d=>({id:d.id,...d.data()}));if(!qEdit)rQList()},()=>{})}
+  unsubQ=db.collection('novedades').where('fecha','==',f).onSnapshot(s=>{QN=s.docs.map(d=>({id:d.id,...d.data()}));if(!qEdit)rQList();cumpleAuto(f,QN).then(h=>{if(h.length)toast('Día libre por cumpleaños cargado: '+h.join(', '))})},()=>{})}
 const catsJ=()=>(L?.categorias||[]).filter(c=>!c.mensual).map(c=>[c.id,c.nombre]);
 const otrosQ=pid=>P.filter(o=>activa(o)&&o.pago!=='mensual'&&o.id!==pid).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(o=>[o.id,full(o)]);
 const cuNom=c=>(AREA==='*'?(areaNom(c.area)+' · '):'')+'Cuadrilla '+c.nombre;
@@ -1901,6 +1901,26 @@ function qEditForm(it){const t=qTipoDe(it),n=k=>esc(it[k]??''),varios=qTiposDe(i
    <div style="grid-column:1/-1"><button type="submit" class="btn p sm">Guardar cambios</button></div></form>`}
 async function qNueva(pid,campos,f){const p=per(pid);const id=`${f}_${pid}_${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`;
   await db.collection('novedades').doc(id).set({...campos,fecha:f,personaId:pid,cuadrillaId:p.cuadrillaId,area:p.area,por:me.id,porNombre:me.nombre||'',creado:new Date().toISOString()})}
+/* Cumpleaños (decisión de Ro, 16-12-2026): el día libre se carga solo. Solo si ese día le toca trabajar, no es feriado y tiene un año de antigüedad; si no, no se carga nada.
+   Si igual viene, al quitarla queda una nota y no se vuelve a cargar. */
+const CUMPLE_DESDE='2026-12-16',CUMPLE_MOT='Cumpleaños (carga automática)',CUMPLE_VINO='Vino a trabajar el día de su cumpleaños';
+let cumpleCorrio='',cumpleCorriendo=false;
+const tocaCumple=(p,f)=>!!(p.nacimiento&&String(p.nacimiento).slice(5)===String(f).slice(5)&&p.cuadrillaId&&enPlantel(p,f)&&activa(p,f)&&cumpleOk(p,f)&&trabaja(p,f)&&!feriado(f)&&!ausDe(p.id,f));
+async function cumpleAuto(f,lista){
+  if(!db||!puede('cargar')||!f||f<CUMPLE_DESDE||f>hoyI()||cierresAll[perDe(f)]?.estado==='cerrado')return[];
+  const con=new Set(lista.filter(n=>n.fecha===f).map(n=>n.personaId)),hechos=[];
+  for(const p of P){if(con.has(p.id)||!(cargaTodas()||p.cuadrillaId===me.cuadrillaId)||!tocaCumple(p,f))continue;
+    try{await db.collection('novedades').doc(`${f}_${p.id}_cumpleauto`).set({estado:'cumple',motivo:CUMPLE_MOT,auto:true,fecha:f,personaId:p.id,cuadrillaId:p.cuadrillaId,area:p.area,por:me.id,porNombre:'Carga automática',creado:new Date().toISOString()});hechos.push(full(p))}catch{}}
+  return hechos}
+async function cumpleRecientes(){const hoy=hoyI();
+  if(cumpleCorrio===hoy||cumpleCorriendo||!db||!me.rol||!puede('cargar')||!(got.g&&got.l&&got.p&&got.c&&got.a))return;
+  const desde=[masD(hoy,-7),CUMPLE_DESDE].sort()[1],fs=[];
+  for(let f=desde;f<=hoy;f=masD(f,1))if(P.some(p=>tocaCumple(p,f)))fs.push(f);
+  cumpleCorriendo=true;
+  try{if(fs.length){const s=await db.collection('novedades').where('fecha','>=',fs[0]).get(),lista=s.docs.map(d=>({id:d.id,...d.data()})),hechos=[];
+      for(const f of fs)hechos.push(...await cumpleAuto(f,lista));
+      if(hechos.length)toast('Día libre por cumpleaños cargado: '+hechos.join(', '))}
+    cumpleCorrio=hoy}catch{}finally{cumpleCorriendo=false}}
 function avisoCerrado(f){if(cierresAll[perDe(f)]?.estado==='cerrado')toast('Ojo: esa fecha es de un período ya cerrado. El cierre queda desactualizado.')}
 $('#qt').addEventListener('change',rQExtra);
 $('#qp').addEventListener('change',()=>{if($('#qt').value==='cubre')rQExtra()});
@@ -1932,7 +1952,7 @@ $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!pued
   b.disabled=false});
 $('#qlist').addEventListener('change',e=>{const sel=e.target.closest('[data-qform] select[name=tipo]');if(!sel)return;const f=sel.closest('form');f.querySelectorAll('[data-qfor]').forEach(x=>x.hidden=!x.dataset.qfor.split(' ').includes(sel.value))});
 $('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-qform]');if(!f||!db)return;e.preventDefault();const id=f.dataset.qform,n0=QN.find(x=>x.id===id),v=n=>(f.elements[n]?.value||'').trim();if(!n0)return;
-  const t=v('tipo'),it={};for(const k of ['fecha','personaId','cuadrillaId','area','por','porNombre','creado'])if(n0[k]!=null)it[k]=n0[k];
+  const t=v('tipo'),it={};for(const k of ['fecha','personaId','cuadrillaId','area','por','porNombre','creado','auto'])if(n0[k]!=null)it[k]=n0[k];
   if(['fca','fsa','cumple','lluvia'].includes(t)){it.estado=t;if(v('motivo'))it.motivo=v('motivo');if(t==='fca'&&v('aviso')!=='')it.aviso=num(v('aviso'))}
   else if(t==='tarde'){if(!v('llegada'))return toast('Poné la hora de llegada');it.llegada=v('llegada');if(v('motivo'))it.motivo=v('motivo')}
   else if(t==='retiro'){if(!v('salida'))return toast('Poné la hora de salida');it.salida=v('salida');if(v('motivo'))it.motivo=v('motivo')}
@@ -1940,12 +1960,16 @@ $('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-
   else if(t==='cubre'){if(!v('cubre'))return toast('Elegí a quién cubre');it.cubre=v('cubre')}
   else if(t==='obs'){if(v('obs'))it.obs=v('obs')}
   if(v('nota'))it.nota=v('nota');
+  if(t==='presente'&&!it.nota&&n0.auto)it.nota=CUMPLE_VINO;
   if(t==='presente'&&!it.nota){try{await db.collection('novedades').doc(id).delete();qEdit=null;avisoCerrado(n0.fecha);toast('Novedad quitada: queda presente')}catch{toast('No se pudo quitar')}return}
   it.editado=new Date().toISOString();it.editadoPor=me.nombre||'';
   try{await db.collection('novedades').doc(id).set(it);qEdit=null;avisoCerrado(it.fecha);toast('Novedad actualizada')}catch(err){toast('No se pudo guardar: solo la puede cambiar quien la cargó')}});
 $('#qlist').addEventListener('click',async e=>{const ed=e.target.closest('[data-qed]');if(ed){qEdit=qEdit===ed.dataset.qed?null:ed.dataset.qed;rQList();return}
   const b=e.target.closest('[data-qdel]');if(!b||!db)return;
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Quitar';return}
+  const n0=QN.find(x=>x.id===b.dataset.qdel);
+  if(n0?.auto){const it={};for(const k of ['fecha','personaId','cuadrillaId','area','por','porNombre','creado','auto'])if(n0[k]!=null)it[k]=n0[k];it.nota=CUMPLE_VINO;it.editado=new Date().toISOString();it.editadoPor=me.nombre||'';
+    try{await db.collection('novedades').doc(n0.id).set(it);qEdit=null;toast('Quitada: queda presente, con una nota para que no se vuelva a cargar')}catch(err){toast('No se pudo quitar: solo la puede quitar quien la cargó')}return}
   try{await db.collection('novedades').doc(b.dataset.qdel).delete();qEdit=null;toast('Novedad quitada')}catch(err){toast('No se pudo quitar: solo la puede quitar quien la cargó')}});
 
 /* ---------- NOTIFICACIONES (campana, historial, push) ---------- */
@@ -2613,7 +2637,7 @@ function aplicarRol(){
 }
 function lock(){if(!canEdit)$$('.ed,.edc').forEach(x=>x.disabled=true)}
 function renderAll(){fillFilters();rPersonal();rCuad();if(!$('#cfg').contains(document.activeElement))rCfg();rParte();rUsu();rBal();infFiltros();infInit();rIdm();rInicio();rLic();
-  const ready=got.g&&got.l&&got.p&&got.c;if(ready&&me.rol)$('#status').style.display='none'}
+  const ready=got.g&&got.l&&got.p&&got.c;if(ready&&me.rol)$('#status').style.display='none';cumpleRecientes()}
 let timer=setTimeout(()=>{$('#status').textContent='Los datos todavía no llegan. Puede ser la conexión: la página se actualiza sola cuando respondan.'},10000);
 const onErr=e=>{clearTimeout(timer);$('#status').style.display='';$('#status').textContent='No se pudieron leer los datos ('+(e?.code||'error')+').'};
 const done=k=>{got[k]=1;if(got.g&&got.l&&got.p&&got.c)clearTimeout(timer)};
@@ -2638,7 +2662,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
     db.collection('ingresos').onSnapshot(s=>{IH=s.docs.map(d=>d.data()).sort((a,b)=>a.vigencia.localeCompare(b.vigencia));renderAll()},()=>{});
     db.collection('personal').onSnapshot(s=>{P=s.docs.map(d=>({id:d.id,...structuredClone(d.data())}));done('p');renderAll()},onErr);
     db.collection('cuadrillas').onSnapshot(s=>{C=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.orden??0)-(b.orden??0));done('c');renderAll()},onErr);
-    db.collection('ausencias').onSnapshot(s=>{A=s.docs.map(d=>({id:d.id,...d.data()}));for(const a of A)if(String(a.tipo).startsWith('cert')&&a.hasta&&!a.alta){const p=per(a.personaId);a.alta=p?vuelveDe(p,a.hasta):masD(a.hasta,1);a._altaAuto=true}rParte();rLic();rInicio();rSan()},()=>{});
+    db.collection('ausencias').onSnapshot(s=>{A=s.docs.map(d=>({id:d.id,...d.data()}));for(const a of A)if(String(a.tipo).startsWith('cert')&&a.hasta&&!a.alta){const p=per(a.personaId);a.alta=p?vuelveDe(p,a.hasta):masD(a.hasta,1);a._altaAuto=true}got.a=1;rParte();rLic();rInicio();rSan();cumpleRecientes()},()=>{});
     if(puede('usuarios')){db.collection('usuarios').onSnapshot(s=>{U=s.docs.map(d=>({id:d.id,...d.data()}));rUsu()},()=>{});
       db.collection('solicitudes').onSnapshot(s=>{S=s.docs.map(d=>({id:d.id,...d.data()}));rUsu()},()=>{})}
     subPartes();perId=perDe(iso(today()));subBalance();if(isAdminOrConsulta())subInicio();
