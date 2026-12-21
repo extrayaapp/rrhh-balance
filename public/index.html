@@ -1875,10 +1875,19 @@ function rQList(){
   const cerr=cierresAll[perDe(f)]?.estado==='cerrado';
   $('#qlist').innerHTML=`<p class="small muted" style="margin:0 0 6px">${esc(dia.charAt(0).toUpperCase()+dia.slice(1))} · ${G2.length?G2.length+' con novedades':'sin novedades: todos presentes'}${cerr?' · <span class="tag w">Período cerrado</span>':''}</p>
    ${G2.map(({p,a,ns})=>`<div class="ar" style="padding:8px 0;align-items:flex-start"><div class="who" style="flex:1 1 240px">${av(p)}<div><span class="nm">${esc(full(p))}</span> <span class="ci">${esc(cuad(p.cuadrillaId)?.nombre||'')}</span>
-     ${a?`<div class="ci"><span class="tag w">En curso</span> ${esc(`${EL[a.tipo]} desde ${fd(a.desde)}${a.hasta?' hasta '+fd(a.hasta):''}`)}${a.porNombre?' · cargó '+esc(a.porNombre):''}</div>`:''}
+     ${a?`<div class="ci"><span class="tag w">En curso</span> ${esc(`${EL[a.tipo]} desde ${fd(a.desde)}${a.hasta?' hasta '+fd(a.hasta):''}`)}${a.porNombre?' · cargó '+esc(a.porNombre):''}
+       ${puedoN(a)?`<button type="button" class="lnk" data-qed="aus:${esc(a.id)}" style="margin-left:6px">${qEdit==='aus:'+a.id?'Cerrar':'Editar'}</button>${a.tipo==='suspension'?'':` <button type="button" class="lnk" data-qadel="${esc(a.id)}" style="color:var(--bad)">Anular</button>`}`:''}
+       ${qEdit==='aus:'+a.id?qAusForm(a):''}</div>`:''}
      ${ns.map(n=>`<div class="ci" style="margin-top:3px">${esc(novTxt(n).join(' · ')||'—')} <span class="muted">· ${esc(n.porNombre||'')} ${hm(n.creado)}</span>
        ${puedoN(n)?`<button type="button" class="lnk" data-qed="${esc(n.id)}" style="margin-left:6px">${qEdit===n.id?'Cerrar':'Editar'}</button> <button type="button" class="lnk" data-qdel="${esc(n.id)}" style="color:var(--bad)">Quitar</button>`:''}
        ${qEdit===n.id?qEditForm(n):''}</div>`).join('')}</div></div></div>`).join('')}`}
+function qAusForm(a){const c=String(a.tipo).startsWith('cert');
+  return `<form class="f mini" data-qaform="${esc(a.id)}" style="margin:8px 0 10px">
+   <label>${c?'Último día certificado':'Hasta (incluido)'}<input type="date" name="hasta" value="${esc(a.hasta||'')}"${a.tipo==='suspension'?' required':''}></label>
+   ${c?`<label>Vuelve a trabajar (alta)<input type="date" name="alta" value="${esc(a._altaAuto?'':a.alta||'')}"></label>`:''}
+   <label style="grid-column:1/-1">Motivo<input name="motivo" value="${esc(a.motivo||'')}"></label>
+   ${a.tipo==='suspension'?'<p class="small muted" style="grid-column:1/-1;margin:0">La suspensión se anula en <b>Sanciones</b>.</p>':''}
+   <div class="bar" style="grid-column:1/-1"><button class="btn sm">Guardar</button></div></form>`}
 const qTipoDe=n=>{if(n.estado&&n.estado!=='presente')return n.estado;if(n.llegada)return'tarde';if(n.salida||n.retiro)return'retiro';for(const k of HORAS_Q)if(n[k])return k;if(n.cubre)return'cubre';if(n.obs)return'obs';return'nota'};
 const qTiposDe=n=>{const t=[];if(n.estado&&n.estado!=='presente')t.push(n.estado);if(n.llegada)t.push('tarde');if(n.salida||n.retiro)t.push('retiro');for(const k of HORAS_Q)if(n[k])t.push(k);if(n.cubre)t.push('cubre');if(n.obs)t.push('obs');return t};
 const QE_EXCL=['sancion','cert_bps','cert_bse','licencia','lluvia'];
@@ -1964,7 +1973,15 @@ $('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-
   if(t==='presente'&&!it.nota){try{await db.collection('novedades').doc(id).delete();qEdit=null;avisoCerrado(n0.fecha);toast('Novedad quitada: queda presente')}catch{toast('No se pudo quitar')}return}
   it.editado=new Date().toISOString();it.editadoPor=me.nombre||'';
   try{await db.collection('novedades').doc(id).set(it);qEdit=null;avisoCerrado(it.fecha);toast('Novedad actualizada')}catch(err){toast('No se pudo guardar: solo la puede cambiar quien la cargó')}});
-$('#qlist').addEventListener('click',async e=>{const ed=e.target.closest('[data-qed]');if(ed){qEdit=qEdit===ed.dataset.qed?null:ed.dataset.qed;rQList();return}
+$('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-qaform]');if(!f||!db)return;e.preventDefault();
+  const a=A.find(x=>x.id===f.dataset.qaform);if(!a)return;const v=n=>(f.elements[n]?.value||'').trim(),c=String(a.tipo).startsWith('cert');
+  const up={hasta:v('hasta')||null,motivo:v('motivo'),editado:new Date().toISOString(),editadoPor:me.nombre||''};
+  if(up.hasta&&up.hasta<a.desde){toast('La fecha de fin no puede ser antes del '+fd(a.desde));return}
+  if(c){const al=v('alta');if(al){up.alta=al;if(!up.hasta)up.hasta=masD(al,-1)}else if(up.hasta){const p=per(a.personaId);up.alta=p?vuelveDe(p,up.hasta):masD(up.hasta,1)}else up.alta=null}
+  try{await db.collection('ausencias').doc(a.id).update(up);qEdit=null;rQList();toast(c&&up.alta?'Guardado · vuelve el '+fd(up.alta):'Guardado')}catch(err){toast('No se pudo guardar')}});
+$('#qlist').addEventListener('click',async e=>{const ad=e.target.closest('[data-qadel]');if(ad&&db){if(ad.dataset.ok!=='1'){ad.dataset.ok='1';ad.textContent='¿Seguro? Anular';return}
+    try{await db.collection('ausencias').doc(ad.dataset.qadel).delete();qEdit=null;toast('Anulada')}catch(err){toast('No se pudo anular')}return}
+  const ed=e.target.closest('[data-qed]');if(ed){qEdit=qEdit===ed.dataset.qed?null:ed.dataset.qed;rQList();return}
   const b=e.target.closest('[data-qdel]');if(!b||!db)return;
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Quitar';return}
   const n0=QN.find(x=>x.id===b.dataset.qdel);
