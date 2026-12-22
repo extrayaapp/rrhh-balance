@@ -1114,6 +1114,7 @@ function resumenDia(){
   return{pres,aus,nov};
 }
 function chips(it){const c=[];for(const[k,t]of HK)if(it?.[k])c.push(`${t} ${fmt(it[k],1)} h`);
+  if(it?.extraSalida)c.push(`Salió ${it.extraEntrada?'('+it.extraEntrada+' a '+it.extraSalida+')':it.extraSalida}`);
   if(it?.difHoras)c.push(`Diferencial ${fmt(it.difHoras,1)} h · ${cat(it.difCat)?.nombre||'?'}`);
   if(it?.llegada)c.push(`Llegó ${it.llegada}`);if(it?.tardeMin)c.push(`Llegó tarde ${fmt(it.tardeMin,0)} min`);if(it?.salida)c.push(`Se retiró ${it.salida}`);if(it?.retiro)c.push(`Retiro ${fmt(it.retiro,1)} h`);if(it?.cubre)c.push('Cubre a '+(per(it.cubre)?full(per(it.cubre)):'?'));
   if(it?.obs)c.push('Observación');if(it?.nota)c.push('Nota');return c}
@@ -1915,10 +1916,11 @@ function rQExtra(){const t=$('#qt').value;let h='';{const sa=t==='sancion';$('#q
   if(t==='fca')h='<label>Días de aviso'+ii('aviso')+'<input id="qv" inputmode="numeric" placeholder="0"></label>';
   else if(t==='tarde')h='<label>Hora de llegada<input type="time" id="qv" required value="08:00"></label>';
   else if(t==='retiro')h='<label>Hora de salida<input type="time" id="qv" required value="14:00"></label>';
+  else if(t==='extra')h=`<label id="qentl" hidden>Hora de entrada<input type="time" id="qent"></label><label>Hora de salida<input type="time" id="qsal" required></label><label>Horas extra<input id="qv" inputmode="decimal" required placeholder="se calculan solas"><small class="muted" id="qcalc" style="display:block;font-weight:400"></small></label>`;
   else if(HORAS_Q.includes(t))h='<label>Horas<input id="qv" inputmode="decimal" required placeholder="ej. 2"></label>'+(t==='difHoras'?`<label>Categoría que cubre<select id="qv2" required>${opt(catsJ(),'','Elegir…')}</select></label>`:'');
   else if(t==='cubre')h=`<label>Cubre a<select id="qv" required>${opt(otrosQ($('#qp').value),'','Elegir…')}</select></label>`;
   else if(RANGO.includes(t))h=`<label>${t==='suspension'||t==='licencia'?'Hasta (incluido)':'Hasta (si se sabe)'}<input type="date" id="qv"${t==='suspension'?' required':''}></label>`;
-  $('#qx').innerHTML=h;$('#qml').firstChild.textContent=t==='obs'?'Observación':t==='nota'?'Nota':'Motivo';$('#qnl').hidden=t==='nota';$('#qm').required=t==='obs'||t==='nota';
+  $('#qx').innerHTML=h;if(t==='extra')qExtraCalc();$('#qml').firstChild.textContent=t==='obs'?'Observación':t==='nota'?'Nota':'Motivo';$('#qnl').hidden=t==='nota';$('#qm').required=t==='obs'||t==='nota';
   const lluvia=t==='lluvia';$('#qpl').firstChild.textContent=lluvia?'Cuadrilla':'Persona';
   if(lluvia!==($('#qp').dataset.m==='cu'))rQPersonas()}
 function rQPersonas(){const t=$('#qt').value,f=$('#qf').value,cus=C.filter(c=>cargaTodas()||c.id===me.cuadrillaId),v=$('#qp').value;
@@ -1999,9 +2001,25 @@ async function cumpleRecientes(){const hoy=hoyI();
       if(hechos.length)toast('Día libre por cumpleaños cargado: '+hechos.join(', '))}
     cumpleCorrio=hoy}catch{}finally{cumpleCorriendo=false}}
 function avisoCerrado(f){if(cierresAll[perDe(f)]?.estado==='cerrado')toast('Ojo: esa fecha es de un período ya cerrado. El cierre queda desactualizado.')}
+/* horas extra desde la hora de salida (regla de Ro, 22-12): salida menos fin de la jornada del día,
+   redondeado a la media hora para abajo; domingo, feriado o día que no le toca: de entrada a salida menos el descanso */
+const jornadaDe=f=>{const j=G?.jornada||{},w=pd(f).getDay();return(w===0||w===6?j.fds:j.lv)||{}};
+const media=h=>Math.max(0,Math.floor(h*2+1e-9)/2);
+function extraDe(p,f,entrada,salida){const j=jornadaDe(f),libre=pd(f).getDay()===0||feriado(f)||(p&&!trabaja(p,f));
+  if(!salida)return{libre,h:null,txt:''};
+  if(libre){if(!entrada)return{libre,h:null,txt:'Ese día no le toca trabajar: poné también la hora de entrada.'};
+    let d=hd(entrada,salida);if(d<0)d+=24;const h=media(d-(+j.descanso||0));return{libre,h,txt:`De ${entrada} a ${salida}${+j.descanso?' menos '+fmt(+j.descanso,1)+' h de descanso':''}: ${fmt(h,1)} h`}}
+  if(!j.fin)return{libre,h:null,txt:'Falta la hora de salida de la jornada en Configuración › Jornada.'};
+  let d=hd(j.fin,salida);if(d<-12)d+=24;const h=media(d);return{libre,h,txt:d<=0?`Salió antes o a la hora de salida (${j.fin}): no hay extra.`:`La jornada termina a las ${j.fin}: ${fmt(h,1)} h${h<d?' (redondeado a la media hora)':''}`}}
+let qExtraMano=false;
+function qExtraCalc(){const t=$('#qt').value;if(t!=='extra'||!$('#qsal'))return;const p=per($('#qp').value),f=$('#qf').value,r=extraDe(p,f,$('#qent').value,$('#qsal').value);
+  $('#qentl').hidden=!r.libre;$('#qent').required=r.libre;$('#qcalc').textContent=r.txt;if(!qExtraMano)$('#qv').value=r.h==null?'':String(r.h)}
+$('#qx').addEventListener('change',e=>{if(e.target.id==='qsal'||e.target.id==='qent')qExtraCalc()});
+$('#qx').addEventListener('input',e=>{if(e.target.id==='qv'){qExtraMano=$('#qv').value!=='';return}if(e.target.id==='qsal'||e.target.id==='qent')qExtraCalc()});
+$('#qt').addEventListener('change',()=>{qExtraMano=false});
 $('#qt').addEventListener('change',rQExtra);
-$('#qp').addEventListener('change',()=>{if($('#qt').value==='cubre')rQExtra()});
-$('#qf').addEventListener('change',()=>{qEdit=null;rQuick()});
+$('#qp').addEventListener('change',()=>{if($('#qt').value==='cubre')rQExtra();qExtraCalc()});
+$('#qf').addEventListener('change',()=>{qEdit=null;rQuick();qExtraCalc()});
 $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!puede('cargar'))return;
   if($('#qt').value==='sancion'){const sel=$('#qp').value;sanF={tipo:'obs',pid:sel&&!sel.startsWith('cu:')?sel:'',fecha:$('#qf').value};sTxtMano=false;location.hash='sanciones';show('sanciones');return}
   const sel=$('#qp').value,t=$('#qt').value,f=$('#qf').value,qv=$('#qv')?.value?.trim()??'',qv2=$('#qv2')?.value??'',m=$('#qm').value.trim(),nn=t==='nota'?'':$('#qn').value.trim();
@@ -2018,13 +2036,13 @@ $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!pued
       if(['fca','fsa','cumple',...RANGO].includes(t)){c.estado=t;if(m)c.motivo=m;if(t==='fca'&&qv!=='')c.aviso=num(qv);if(RANGO.includes(t)&&qv)c.hasta=qv}
       else if(t==='tarde'){c.llegada=qv;if(m)c.motivo=m}
       else if(t==='retiro'){c.salida=qv;if(m)c.motivo=m}
-      else if(HORAS_Q.includes(t)){c[t]=num(qv);if(t==='difHoras')c.difCat=qv2;if(m)c.nota=m}
+      else if(HORAS_Q.includes(t)){c[t]=num(qv);if(t==='extra'){const sa=$('#qsal')?.value,en=$('#qent')?.value;if(!(c.extra>0)){b.disabled=false;return toast('Las horas extra dan 0: revisá la hora de salida')}if(sa)c.extraSalida=sa;if(en&&!$('#qentl').hidden)c.extraEntrada=en}if(t==='difHoras')c.difCat=qv2;if(m)c.nota=m}
       else if(t==='cubre'){c.cubre=qv;if(m)c.nota=m}
       else if(t==='obs')c.obs=m;else if(t==='nota')c.nota=m;
       if(nn)c.nota=[c.nota,nn].filter(Boolean).join(' · ');
       if(RANGO.includes(t))await db.collection('ausencias').add({personaId:sel,tipo:t,desde:f,hasta:qv||null,alta:null,motivo:m,area:p.area,creado:new Date().toISOString(),por:me.id,porNombre:me.nombre||''});
       await qNueva(sel,c,f);avisoCerrado(f);toast(`${QTL[t]}: ${full(p)}`)}
-    $('#qp').value='';$('#qm').value='';$('#qn').value='';rQExtra();$('#qp').focus();
+    $('#qp').value='';$('#qm').value='';$('#qn').value='';qExtraMano=false;rQExtra();$('#qp').focus();
   }catch(err){toast('No se pudo guardar: '+(err?.message||err?.code||'error'))}
   b.disabled=false});
 $('#qlist').addEventListener('change',e=>{const sel=e.target.closest('[data-qform] select[name=tipo]');if(!sel)return;const f=sel.closest('form');f.querySelectorAll('[data-qfor]').forEach(x=>x.hidden=!x.dataset.qfor.split(' ').includes(sel.value))});
