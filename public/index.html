@@ -1427,7 +1427,7 @@ async function generar(){
   try{const s=await db.collection('partes').where('fecha','>=',d).where('fecha','<=',h).get();
     const R=calcRango(d,h,s.docs.map(x=>x.data()),cierresAll[perDe(h)]?.decisiones||null,false);
     if(!SNOV.length){try{const q=await db.collection('novedades').get();SNOV=q.docs.map(x=>({id:x.id,...x.data()}))}catch{}}
-    const SL=sanciones().filter(x=>x.fecha>=d&&x.fecha<=h);for(const r of R.rows){const m=SL.filter(x=>x.personaId===r.p.id);r.sv=m.filter(x=>x.tipo==='verbal').length;r.so=m.filter(x=>x.tipo==='obs'||x.tipo==='amon').length;r.su=m.filter(x=>x.tipo==='ultima').length;r.sancL=m}
+    const SL=sanciones().filter(x=>x.fecha>=d&&x.fecha<=h),h2=h<hoyI()?h:hoyI();for(const r of R.rows){const m=SL.filter(x=>x.personaId===r.p.id);r.sv=m.filter(x=>x.tipo==='verbal').length;r.so=m.filter(x=>x.tipo==='obs'||x.tipo==='amon').length;r.su=m.filter(x=>x.tipo==='ultima').length;r.sancL=m;try{r.leg=await legajoDatos(r.p,d,h2)}catch{r.leg=null}}
     ultInf=R;rInf()}
   catch(err){$('#ires').innerHTML='<p class="muted">No se pudieron leer los partes.</p>'}
   $('#igen').disabled=false}
@@ -1445,14 +1445,20 @@ function rInf(){
    ${rows.map(r=>`<tr data-ip="${esc(r.p.id)}"><td><div class="who">${av(r.p)}<div><span class="nm">${esc(full(r.p))}</span><br><span class="ci">${esc(cuad(r.p.cuadrillaId)?'Cuadrilla '+cuad(r.p.cuadrillaId).nombre:'')}</span></div></div></td>${COLS.map(([k])=>`<td class="n">${cell(k,val(r,k))}</td>`).join('')}</tr>`).join('')}
    </tbody><tfoot><tr><td class="nm">Total</td>${COLS.map(([k])=>`<td class="n nm">${cell(k,T[k])}</td>`).join('')}</tr></tfoot></table></div>`;
   if(pe){const r=rows[0];html+=`<h3 style="margin:22px 0 8px">Detalle día por día</h3>${r&&r.det.length?`<div class="tw"><table><thead><tr><th>Fecha</th><th>Asistencia</th><th>Horas y novedades</th></tr></thead><tbody>${r.det.map(x=>`<tr><td style="white-space:nowrap">${fd(x.f)}${feriado(x.f)?` <span class="tag f">${esc(feriadoNom(x.f))}</span>`:''}</td><td>${esc(EL[x.e]||x.e)}${x.it.aviso!=null?' · aviso '+esc(x.it.aviso)+' d':''}${x.it.motivo?' · '+esc(x.it.motivo):''}</td><td>${chips(x.it).map(c=>`<span class="tag">${esc(c)}</span>`).join('')}${x.it.obs?'<br><b>Observación:</b> '+esc(x.it.obs):''}${x.it.nota?'<br><span class="muted">Nota: '+esc(x.it.nota)+'</span>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Sin novedades en el rango: todos los días presente.</p>'}`}
-  if(pe){const r=rows[0];if(r?.sancL?.length)html+=`<h3 style="margin:22px 0 8px">Sanciones del período</h3><div class="tw"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Motivo</th></tr></thead><tbody>${r.sancL.map(x=>`<tr><td style="white-space:nowrap">${fd(x.fecha)}${x.hasta?' al '+fd(x.hasta):''}</td><td>${esc(STIPOS.find(t=>t[0]===x.tipo)?.[1]||x.tipo)}</td><td>${esc(smod().motivos.find(m=>m.id===x.motivo)?.nombre||x.motivo||'—')}${x.detalle?' · '+esc(x.detalle):''}</td></tr>`).join('')}</tbody></table></div>`}
+  const h2=ultInf.hasta<hoyI()?ultInf.hasta:hoyI();
+  if(pe){const r=rows[0];if(r?.leg)html+=`<h3 style="margin:22px 0 8px">Legajo del período</h3>${legajoHtml(r.p,r.leg,ultInf.desde,h2)}`}
+  else{const conAlgo=rows.filter(r=>r.leg&&['faltas','tardes','certs','lics','sanc','pres'].some(k=>r.leg[k].length));
+    html+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:24px 0 8px"><h3 style="margin:0">Detalle por persona <span class="muted small">(${conAlgo.length} con novedades)</span></h3>${conAlgo.length?`<button type="button" class="btn" id="idetpdf" data-pids="${esc(conAlgo.map(r=>r.p.id).join(','))}">Descargar el detalle en PDF</button>`:''}</div>`+
+    (conAlgo.length?conAlgo.map(r=>{const D=r.leg,it=[...D.faltas,...D.tardes,...D.certs,...D.lics,...D.sanc,...D.pres].sort((a,b)=>String(a.f).localeCompare(String(b.f)));
+      return `<div class="card" style="padding:12px 16px;margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(full(r.p))}</b><span class="small muted">${cuad(r.p.cuadrillaId)?'Cuadrilla '+esc(cuad(r.p.cuadrillaId).nombre)+' · ':''}${D.faltas.length} faltas · ${D.tardes.length} tardes o retiros · ${D.certs.length} certificados · ${D.sanc.length} sanciones</span></div>
+       ${it.map(x=>`<div class="small" style="padding:4px 0;border-top:1px solid var(--line)"><b>${fd(x.f)}</b>${x.h&&x.h!==x.f?' al '+fd(x.h):''}${x.dias?` (${x.dias} d)`:''} · ${esc(x.t)}${x.det?' · '+esc(x.det):''}</div>`).join('')}</div>`}).join(''):'<p class="muted small">Nadie tiene novedades en el período.</p>')}
   $('#ires').innerHTML=html;$('#icsv').hidden=$('#irpdf').hidden=!dl||($('#itipo').value||'personal')!=='personal';
 }
 ['#icu','#ipe','#iti','#iord'].forEach(s=>$(s).addEventListener('change',rInf));
 /* panel único de informes (pedido de Ro, 28-12): se elige el informe y se muestran solo los filtros que usa */
-const IFILT={personal:'per fechas cu pe iti',faltas:'per fechas cu pe',sanc:'per fechas cu pe',perfecta:'per fechas cu pe',reinc:'per fechas cu pe',legajo:'per fechas pe',carnet:'cu pe',
+const IFILT={personal:'per fechas cu pe iti',faltas:'per fechas cu pe',sanc:'per fechas cu pe',perfecta:'per fechas cu pe',reinc:'per fechas cu pe',legajo:'per fechas cu pe',carnet:'cu pe',
   semana:'per fechas',tarde:'per fechas',extras:'per fechas',presentismo:'per fechas',cert:'per fechas',lics:'per fechas',provis:'per fechas',comparativo:'',talles:''};
-const IAYUDA={legajo:'Elegí la persona.',comparativo:'Compara mes a mes; no usa filtros.',talles:'Lista de talles del personal activo; no usa filtros.'};
+const IAYUDA={legajo:'Con una persona sale su legajo; con todas, el legajo de cada una.',comparativo:'Compara mes a mes; no usa filtros.',talles:'Lista de talles del personal activo; no usa filtros.'};
 function rITipo(){const t=$('#itipo').value||'personal',f=(IFILT[t]??'').split(' ');
   document.querySelectorAll('#s-informes [data-if]').forEach(l=>l.hidden=!f.includes(l.dataset.if));
   const a=$('#itipoayuda');a.textContent=IAYUDA[t]||'';a.hidden=!IAYUDA[t];
@@ -2618,7 +2624,9 @@ function legajoHtml(p,D,d,h){const sec=(t,L,v)=>`<h4 style="margin:16px 0 6px">$
     ${D.LI?`<br>Licencia: generó ${fmt(D.LI.ant,1)} días en ${D.LI.y-1}, gozó ${fmt(D.LI.goz,1)}, le quedan ${fmt(D.LI.disp,1)}`:''}</p>
     <p class="small muted" style="margin:6px 0 0">Del ${fd(d)} al ${fd(h)}: ${D.faltas.length} faltas · ${D.tardes.length} llegadas tarde o retiros · ${D.certs.length} certificados · ${D.sanc.length} sanciones · ${D.pres.length} presentismos perdidos</p>
     ${sec('Faltas',D.faltas,'Sin faltas.')}${sec('Llegadas tarde y retiros',D.tardes,'Ninguna.')}${sec('Certificados',D.certs,'Ninguno.')}${sec('Licencias',D.lics,'Ninguna en el rango.')}${sec('Sanciones',D.sanc,'Ninguna.')}${sec('Presentismo perdido',D.pres,'Ninguno.')}</div>`}
-async function legajoPDF(pid,d,h){const p=per(pid);if(!p)return;try{const D=await legajoDatos(p,d,h),{jsPDF}=await cargarJsPDF(),doc=new jsPDF({unit:'mm',format:'a4'}),L=18,W=174;let y=14;
+async function legajoPDF(pid,d,h){return legajosPDF([pid],d,h)}
+async function legajosPDF(pids,d,h,nombre){const PS=pids.map(per).filter(Boolean);if(!PS.length)return;try{const{jsPDF}=await cargarJsPDF(),doc=new jsPDF({unit:'mm',format:'a4'}),L=18,W=174;let y=14;
+  for(const[ix,p]of PS.entries()){const D=await legajoDatos(p,d,h);if(ix){doc.addPage();y=14}
   const salto=n=>{if(y+n>280){doc.addPage();y=18}};
   doc.addImage(LOGO_RE,'PNG',L,y,22,19);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Legajo del funcionario',L+28,y+8);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(`${areaNom(p.area)||''} · emitido el ${fd(hoyI())} · período ${fd(d)} al ${fd(h)}`,L+28,y+14);y+=27;
   const k=cat(p.categoriaId),fila=(a,b)=>{doc.setFont('helvetica','bold');doc.text(a,L,y);doc.setFont('helvetica','normal');doc.text(String(b||'—'),L+40,y);y+=5.6};
@@ -2633,9 +2641,11 @@ async function legajoPDF(pid,d,h){const p=per(pid);if(!p)return;try{const D=awai
   const sec=(t,Ls,v)=>{salto(14);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.text(`${t} (${Ls.length})`,L,y);y+=5.5;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
     if(!Ls.length){doc.setTextColor(110);doc.text(v,L+3,y);doc.setTextColor(0);y+=6;return}
     for(const x of Ls){const ls=doc.splitTextToSize(`${fd(x.f)}${x.h&&x.h!==x.f?' al '+fd(x.h):''}${x.dias?` (${x.dias} d)`:''} · ${x.t}${x.det?' · '+x.det:''}`,W-4);salto(ls.length*4.5);doc.text(ls,L+3,y);y+=ls.length*4.5+0.6}y+=4};
-  sec('Faltas',D.faltas,'Sin faltas.');sec('Llegadas tarde y retiros',D.tardes,'Ninguna.');sec('Certificados',D.certs,'Ninguno.');sec('Licencias',D.lics,'Ninguna en el período.');sec('Sanciones',D.sanc,'Ninguna.');sec('Presentismo perdido',D.pres,'Ninguno.');
-  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`Reverdecer Este · Legajo de ${full(p)} · página ${i} de ${n}`,105,290,{align:'center'});doc.setTextColor(0)}
-  await guardar(`Legajo ${(p.apellidos||'').split(' ')[0]} ${(p.nombre||'').split(' ')[0]} ${hoyI()}.pdf`,doc.output('arraybuffer'))}catch(e){toast('No se pudo generar el PDF')}}
+  sec('Faltas',D.faltas,'Sin faltas.');sec('Llegadas tarde y retiros',D.tardes,'Ninguna.');sec('Certificados',D.certs,'Ninguno.');sec('Licencias',D.lics,'Ninguna en el período.');sec('Sanciones',D.sanc,'Ninguna.');sec('Presentismo perdido',D.pres,'Ninguno.')}
+  const p0=PS[0],n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`Reverdecer Este · ${PS.length>1?'Legajos del personal':'Legajo de '+full(p0)} · página ${i} de ${n}`,105,290,{align:'center'});doc.setTextColor(0)}
+  await guardar(nombre||(PS.length>1?`Legajos ${d} a ${h}.pdf`:`Legajo ${(p0.apellidos||'').split(' ')[0]} ${(p0.nombre||'').split(' ')[0]} ${hoyI()}.pdf`),doc.output('arraybuffer'))}catch(e){toast('No se pudo generar el PDF')}}
+document.addEventListener('click',async e=>{const b=e.target.closest('#legallpdf,#idetpdf');if(!b)return;b.disabled=true;const hh=$('#ihasta').value>hoyI()?hoyI():$('#ihasta').value;
+  await legajosPDF(String(b.dataset.pids||'').split(',').filter(Boolean),$('#idesde').value,hh,b.id==='idetpdf'?`Resumen del mes por persona ${$('#idesde').value} a ${$('#ihasta').value}.pdf`:null);b.disabled=false});
 document.addEventListener('click',async e=>{const b=e.target.closest('#legpdf,#flegpdf');if(!b)return;b.disabled=true;
   const d=b.id==='legpdf'?$('#idesde').value:masD(hoyI(),-365),h=b.id==='legpdf'?($('#ihasta').value>hoyI()?hoyI():$('#ihasta').value):hoyI();await legajoPDF(b.dataset.pid||cur?.id,d,h);b.disabled=false});
 let OIP={vent:60,veces:3,cert:true};
@@ -2647,7 +2657,12 @@ async function oiExtra(t,d,h){const cu=$('#icu').value,pe=$('#ipe').value,hoy=ho
       <div class="tw"><table class="stack"><thead><tr><th>Persona</th><th>Cuadrilla</th><th>Vence</th><th>Estado</th><th class="n">Días</th></tr></thead><tbody>${R.map(r=>`<tr><td><b>${esc(full(r.p))}</b></td><td>${esc(cuad(r.p.cuadrillaId)?.nombre||'—')}</td><td>${r.p.carnetVence?fd(r.p.carnetVence):'—'}</td><td><span class="tag ${TG[r.e]}">${EN[r.e]}</span></td><td class="n">${r.d==null?'':r.d<0?'hace '+(-r.d):r.d}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No hay personas con ese filtro.</td></tr>'}</tbody></table></div>
       <p class="small muted">La fecha se carga en la ficha de cada persona (Carnet de salud: vence) o con Exportar/Importar Excel. Los días de aviso se cambian en Datos generales → Plazos y alertas.</p>`,
       csv:[['Persona','Cédula','Cuadrilla','Vence','Estado','Días'],...R.map(r=>[full(r.p),r.p.ci||'',cuad(r.p.cuadrillaId)?.nombre||'',r.p.carnetVence||'',EN[r.e],r.d??''])]}}
-  if(t==='legajo'){if(!pe)return{html:'<p class="muted">Elegí una persona en el filtro "Persona" de arriba y volvé a tocar el informe.</p>'};const p=per(pe),D=await legajoDatos(p,d,h2);
+  if(t==='legajo'){const csvL=(p,D)=>[['Faltas',D.faltas],['Tardes y retiros',D.tardes],['Certificados',D.certs],['Licencias',D.lics],['Sanciones',D.sanc],['Presentismo',D.pres]].flatMap(([s_,L])=>L.map(x=>[full(p),s_,x.f,x.h||'',x.dias||'',x.t,x.det||'']));
+    if(!pe){const gente=P.filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!p.ingreso||p.ingreso<=h2)&&(p.estado!=='baja'||(p.bajaFecha&&p.bajaFecha>=d))&&!esComp(p)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||''));
+      const DS=[];for(const p of gente)DS.push([p,await legajoDatos(p,d,h2)]);
+      return{html:`<div class="bar" style="margin:0 0 12px"><button type="button" class="btn p" id="legallpdf" data-pids="${esc(gente.map(p=>p.id).join(','))}">Descargar los ${gente.length} legajos en un PDF</button></div>`+DS.map(([p,D])=>legajoHtml(p,D,d,h2)).join('<div style="height:12px"></div>'),
+        csv:[['Persona','Sección','Fecha','Hasta','Días','Tipo','Detalle'],...DS.flatMap(([p,D])=>csvL(p,D))]}}
+    const p=per(pe),D=await legajoDatos(p,d,h2);
     return{html:legajoHtml(p,D,d,h2),csv:[['Sección','Fecha','Hasta','Días','Tipo','Detalle'],...[['Faltas',D.faltas],['Tardes y retiros',D.tardes],['Certificados',D.certs],['Licencias',D.lics],['Sanciones',D.sanc],['Presentismo',D.pres]].flatMap(([s_,L])=>L.map(x=>[s_,x.f,x.h||'',x.dias||'',x.t,x.det||'']))]}}
   if(t==='perfecta'){const M=porDiaDe(await partesRango(d,h2)),gente=P.filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)&&(!p.ingreso||p.ingreso<=h2)&&(p.estado!=='baja'||(p.bajaFecha&&p.bajaFecha>=d))&&!esComp(p));
     const R=gente.map(p=>{let dias=0,inc=[];for(let f=d;f<=h2;f=masD(f,1)){if(!enPlantel(p,f)||!trabaja(p,f)||feriado(f))continue;const items=M[f+'_'+p.cuadrillaId],e=estadoDe(p,f,items),it=items?.[p.id]||{};
