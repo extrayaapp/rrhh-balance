@@ -885,14 +885,14 @@ $('#nuevo').addEventListener('click',()=>openFicha(null));
 const UNIF=[['remera','Remera'],['buzo','Buzo'],['pantalon','Pantalón'],['calzado','Calzado'],['campera','Campera']];
 const XC=[['id','ID (no tocar)'],['nombre','Nombres'],['apellidos','Apellidos'],['ci','Cédula'],['tel','Teléfono'],['nacimiento','Fecha de nacimiento'],['cuadrilla','Cuadrilla'],['rol','Rol en cuadrilla'],['categoria','Categoría de laudo'],
   ['pago','Forma de pago'],['valorHoraCalc','Valor hora (calculado)'],['jornalCalc','Jornal (calculado)'],['presCalc','Presentismo (calculado)'],['sueldoCalc','Sueldo total estimado'],['valorHoraManual','Valor hora manual'],['sueldoMensual','Sueldo mensual'],['presentismo','Cobra presentismo'],['presentismoManual','Presentismo manual'],['operativo','Cuenta para el mínimo'],
-  ['dias','Días de trabajo'],['ingreso','Fecha de ingreso'],['contrato','Contrato'],['contratoFin','Fin de contrato'],['carnetVence','Vence carnet de salud'],['estado','Estado'],['bajaFecha','Fecha de baja'],['habilitaciones','Habilitaciones'],
+  ['dias','Días de trabajo'],['ingreso','Fecha de ingreso'],['contrato','Contrato'],['contratoFin','Fin de contrato'],['carnetVence','Vence carnet de salud'],['estado','Estado'],['bajaFecha','Fecha de baja'],['bajaMotivo','Motivo de baja'],['bajaNota','Nota de baja'],['habilitaciones','Habilitaciones'],
   ['fonasaAdicional','Adicional FONASA %'],['irpf','Retiene IRPF'],['prioridad','Prioridad'],['diasLic','Días de licencia'],['licSalida','Licencia salida'],['licFin','Licencia fin'],['licReintegro','Reintegro'],
   ...UNIF.map(([k,t])=>['u_'+k,t]),['notas','Notas']];
 function cargarXLSX(){return new Promise((ok,ko)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('No se pudo cargar el lector de Excel'));document.head.appendChild(s)})}
 const siNo=b=>b?'Sí':'No';
 function aFila(p){const k=cat(p.categoriaId);return{id:p.id,nombre:p.nombre||'',apellidos:p.apellidos||'',ci:p.ci||'',tel:p.tel||'',nacimiento:p.nacimiento||'',cuadrilla:cuad(p.cuadrillaId)?.nombre||'',rol:p.rol||'',categoria:k?.nombre||p.categoriaId||'',
   pago:p.pago==='mensual'?'Mensual':'Jornalero',valorHoraCalc:hora(p)??'',jornalCalc:jornal(p)==null?'':Math.round(jornal(p)*100)/100,presCalc:presP(p),sueldoCalc:sueldoTot(p)==null?'':Math.round(sueldoTot(p)),valorHoraManual:p.valorHoraManual??'',sueldoMensual:p.sueldoMensual??'',presentismo:siNo(p.presentismo!==false),presentismoManual:p.presentismoManual??'',operativo:siNo(p.operativo!==false),
-  dias:(p.dias||[]).join(' '),ingreso:p.ingreso||'',contrato:{efectivo:'Efectivo',prueba:'A prueba',termino:'A término'}[p.contrato]||'',contratoFin:p.contratoFin||'',carnetVence:p.carnetVence||'',estado:p.estado==='baja'?'Baja':'Activo',bajaFecha:p.bajaFecha||'',
+  dias:(p.dias||[]).join(' '),ingreso:p.ingreso||'',contrato:{efectivo:'Efectivo',prueba:'A prueba',termino:'A término'}[p.contrato]||'',contratoFin:p.contratoFin||'',carnetVence:p.carnetVence||'',estado:p.estado==='baja'?'Baja':'Activo',bajaFecha:p.bajaFecha||'',bajaMotivo:p.estado==='baja'&&p.bajaMotivo?motNom(p.bajaMotivo):'',bajaNota:p.estado==='baja'?p.bajaNota||'':'',
   habilitaciones:(p.habilitaciones||[]).map(h=>h.tipo+(h.detalle?': '+h.detalle:'')+(h.vence?' (vence '+h.vence+')':'')).join('; '),fonasaAdicional:p.fonasaAdicional??'',irpf:siNo(p.irpf),
   prioridad:p.prioridad??'',diasLic:p.diasLic??'',licSalida:p.licSalida||'',licFin:p.licFin||'',licReintegro:p.licReintegro||'',...Object.fromEntries(UNIF.map(([u])=>['u_'+u,p.uniforme?.[u]??''])),notas:p.notas||''}}
 $('#xexp').addEventListener('click',async()=>{try{const X=await cargarXLSX();
@@ -923,6 +923,8 @@ function deFila(r){const g=k=>{const v=r[k];return v==null?'':typeof v==='string
   for(const k of ['ingreso','contratoFin','carnetVence','bajaFecha','licSalida','licFin','licReintegro','nacimiento'])if(g(k)!==''){const f=xFecha(g(k));if(f==null)err.push(k+': fecha no válida');else o[k]=f}
   if(g('contrato')!==''){const t=normT(g('contrato'));o.contrato=t.includes('prueba')?'prueba':t.includes('termino')?'termino':'efectivo'}
   if(g('estado')!=='')o.estado=normT(g('estado')).startsWith('baja')?'baja':'activo';
+  if(g('bajaMotivo')!==''){const t=normT(g('bajaMotivo')),m=MOTB.find(([k,n])=>normT(n)===t||k===t);if(m)o.bajaMotivo=m[0];else err.push('motivo de baja "'+g('bajaMotivo')+'" no existe (usá: '+MOTB.map(m=>m[1]).join(', ')+')')}
+  if(g('bajaNota')!=='')o.bajaNota=String(g('bajaNota'));
   if(g('habilitaciones')!=='')o.habilitaciones=String(g('habilitaciones')).split(';').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^([^:(]+?)\s*(?::\s*([^()]*?))?\s*(?:\(vence\s*([^)]*)\))?$/i);return{tipo:(m?.[1]||x).trim(),detalle:(m?.[2]||'').trim(),vence:m?.[3]?xFecha(m[3])||'':''}});
   const u={};for(const[k]of UNIF)if(g('u_'+k)!=='')u[k]=String(g('u_'+k));if(Object.keys(u).length)o.uniforme=u;
   return{o,err}}
@@ -937,6 +939,8 @@ $('#xfile').addEventListener('change',async e=>{const file=e.target.files[0];e.t
       let ex=r.id&&per(String(r.id).trim());
       if(!ex&&ciN(o.ci).length>=6)ex=P.find(p=>ciN(p.ci)===ciN(o.ci));
       if(!ex)ex=P.find(p=>normT(p.nombre)===normT(o.nombre)&&normT(p.apellidos)===normT(o.apellidos));
+      if(o.estado==='baja'&&ex?.estado!=='baja'&&!o.bajaMotivo){err.push('para dar de baja falta el motivo (columna "Motivo de baja"): no se da de baja');delete o.estado;delete o.bajaFecha;delete o.bajaNota}
+      if(o.estado==='activo'&&ex?.estado==='baja'){err.push('para reintegrar usá "Anular baja" en la ficha: no se cambia el estado');delete o.estado}
       const camb=ex?Object.keys(o).filter(k=>jsonOrd(o[k])!==jsonOrd(k==='uniforme'?{...(ex.uniforme||{}),...o.uniforme}:ex[k])):Object.keys(o);
       res.push({ex,o,err,camb,nombre:`${o.apellidos||ex?.apellidos||''}, ${o.nombre||ex?.nombre||''}`})}
     xPend=res.filter(x=>!x.ex||x.camb.length);rXPrev(res)}
@@ -2241,13 +2245,15 @@ $('#anueva').addEventListener('submit',async e=>{e.preventDefault();if(!isSuper(
 const COLN={novedades:'Novedad',ausencias:'Certificación / licencia',personal:'Ficha de personal',cuadrillas:'Cuadrilla',cierres:'Cierre y gastos del período',ingresos:'Ingreso del contrato',sesiones:'App',config:'Datos generales',laudos:'Laudo',areas:'Área',areacfg:'Configuración del área',usuarios:'Usuario'};
 const ACCN={insert:'Alta',update:'Cambio',delete:'Baja','cambio de contraseña':'Cambio de contraseña',ingreso:'Ingresó',egreso:'Salió'};
 const CAMPN={img:'mapa',estado:'asistencia',llegada:'llegada',salida:'salida',motivo:'motivo',obs:'observación',nota:'nota',aviso:'aviso',hasta:'hasta',alta:'alta',difCat:'categoría cubierta',cubre:'cubre a',
-  extra:'extra',extraEspecial:'extra especial',nocturna:'nocturna',extraNocturna:'extra nocturna',especial:'especial',feriadoTrabajado:'feriado trabajado',difHoras:'diferencial',rol:'rol',areas:'áreas',permisos:'permisos',nombre:'nombre',cuadrilla_id:'cuadrilla'};
-const OMITIR=['img','informe','sancModelos','idmOrden','actualizado','editado','editadoPor','creado','por','porNombre','area','updated_at','updated_by'];
-function valTxt(k,v){if(v==null||v==='')return'—';if(k==='estado')return EL[v]||v;if(k==='cubre'||k==='personaId')return full(per(v)||{nombre:v});if(typeof v==='object')return JSON.stringify(v).slice(0,60);return String(v)}
+  extra:'extra',extraEspecial:'extra especial',nocturna:'nocturna',extraNocturna:'extra nocturna',especial:'especial',feriadoTrabajado:'feriado trabajado',difHoras:'diferencial',rol:'rol',areas:'áreas',permisos:'permisos',nombre:'nombre',cuadrilla_id:'cuadrilla',bajaFecha:'fecha de baja',bajaMotivo:'motivo de baja',bajaNota:'nota de baja'};
+const OMITIR=['liquidacion','bajasPrevias','img','informe','sancModelos','idmOrden','actualizado','editado','editadoPor','creado','por','porNombre','area','updated_at','updated_by'];
+function valTxt(k,v){if(v==null||v==='')return'—';if(k==='bajaMotivo')return motNom(v);if(k==='bajaFecha')return fd(v);if(k==='estado')return v==='baja'?'Baja':v==='activo'?'Activo':EL[v]||v;if(k==='cubre'||k==='personaId')return full(per(v)||{nombre:v});if(typeof v==='object')return JSON.stringify(v).slice(0,60);return String(v)}
 function descReg(r){if(r.col==='sesiones'){const d=r.despues||{};return{quien:r.usuario||'',que:r.accion==='ingreso'?'Entró a la app':'Salió de la app'+(d.motivo==='cerró sesión'?' (cerró sesión)':d.motivo?' (sin actividad)':''),fecha:'',cambios:[d.dispositivo,r.accion==='egreso'&&d.desde?'estuvo desde '+fdt(d.desde):''].filter(Boolean).join(' · ')}}
   const d=r.despues||r.antes||{},p=per(d.personaId)||(r.col==='personal'?per(r.doc_id):null);
   const quien=p?full(p):r.col==='personal'?(d.nombre?`${d.nombre} ${d.apellidos||''}`:''):r.col==='usuarios'?(d.nombre||d.email||''):d.nombre||'';
-  let que=COLN[r.col]||r.col;if(r.col==='areacfg'){const dd=r.despues||{},aa=r.antes||{};if('img' in dd||'img' in aa)que='Mapa del informe mensual';else if(JSON.stringify(dd.informe)!==JSON.stringify(aa.informe))que='Datos del informe mensual'}if(r.col==='novedades'&&r.accion!=='update')que+=': '+(novTxt(d).join(' · ')||'—');
+  let que=COLN[r.col]||r.col;if(r.col==='areacfg'){const dd=r.despues||{},aa=r.antes||{};if('img' in dd||'img' in aa)que='Mapa del informe mensual';else if(JSON.stringify(dd.informe)!==JSON.stringify(aa.informe))que='Datos del informe mensual'}if(r.col==='personal'&&r.despues?.estado==='baja'&&r.antes?.estado!=='baja')que=`Baja: ${motNom(r.despues.bajaMotivo)}${r.despues.bajaFecha?' · último día '+fd(r.despues.bajaFecha):''}${r.despues.bajaNota?' · '+r.despues.bajaNota:''}`;
+  else if(r.col==='personal'&&r.antes?.estado==='baja'&&r.despues?.estado!=='baja')que='Baja anulada (reintegro)';
+  if(r.col==='novedades'&&r.accion!=='update')que+=': '+(novTxt(d).join(' · ')||'—');
   const cambios=[];if(r.accion==='update'&&r.antes&&r.despues){for(const k of new Set([...Object.keys(r.antes),...Object.keys(r.despues)])){if(OMITIR.includes(k))continue;
     if(JSON.stringify(r.antes[k])!==JSON.stringify(r.despues[k]))cambios.push(`${CAMPN[k]||k}: ${valTxt(k,r.antes[k])} → ${valTxt(k,r.despues[k])}`)}}
   return{quien,que,fecha:d.fecha?fd(d.fecha):'',cambios:cambios.slice(0,8).join(' · ')}}
