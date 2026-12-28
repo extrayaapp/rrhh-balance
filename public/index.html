@@ -1466,12 +1466,11 @@ function rITipo(){const t=$('#itipo').value||'personal',f=(IFILT[t]??'').split('
 function rIPeriodos(){const sel=$('#iperiodo'),hoy=perDe(iso(today())),[y,m]=hoy.split('-').map(Number),MM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
   let h='';for(let i=0;i<13;i++){const d=new Date(y,m-1-i,1),id=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,r=rango(id);h+=`<option value="${id}">${MM[d.getMonth()]} ${d.getFullYear()} (${fd(r.desde).slice(0,5)} al ${fd(r.hasta).slice(0,5)})</option>`}
   sel.innerHTML=h+'<option value="">Fechas a mano</option>';const cur=[...sel.options].find(o=>{if(!o.value)return false;const r=rango(o.value);return r.desde===$('#idesde').value&&r.hasta===$('#ihasta').value});sel.value=cur?cur.value:''}
-if(!$('#itipo').options.length)$('#itipo').innerHTML='<option value="personal">Resumen del mes (todas las novedades por persona)</option><optgroup label="Otros informes">'+OI.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')+'</optgroup>';
 $('#itipo').addEventListener('change',rITipo);
 $('#iperiodo').addEventListener('change',e=>{if(!e.target.value)return;const r=rango(e.target.value);$('#idesde').value=r.desde;$('#ihasta').value=r.hasta});
 ['#idesde','#ihasta'].forEach(x=>$(x).addEventListener('change',rIPeriodos));
 $('#igen').addEventListener('click',()=>{const t=$('#itipo').value||'personal';if(t==='personal')return generar();if(db)genOI(t)});
-setTimeout(()=>{rIPeriodos();rITipo()},0);
+setTimeout(()=>{if(!$('#itipo').options.length)$('#itipo').innerHTML='<option value="personal">Resumen del mes (todas las novedades por persona)</option><optgroup label="Otros informes">'+OI.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')+'</optgroup>';rIPeriodos();rITipo()},0);
 $('#ires').addEventListener('click',e=>{const tr=e.target.closest('[data-ip]');if(tr){$('#ipe').value=tr.dataset.ip;rInf()}});
 let PDFQ=null,PLIST=[];
 function csvLeer(t){t=String(t).replace(/^﻿/,'');const out=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
