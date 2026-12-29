@@ -754,6 +754,8 @@ function rFicha(){
    <label class="costo"${p.pago==='mensual'?' hidden':''}>Valor hora manual (vacío = laudo)${ii('vmanual')}<input name="valorHoraManual" inputmode="decimal" value="${p.valorHoraManual??''}" placeholder="${k&&!k.mensual?'Laudo: '+fmt(k.hora):''}"></label>
    <label class="costo"${p.pago==='mensual'?'':' hidden'}>Sueldo mensual (vacío = laudo)${ii('smanual')}<input name="sueldoMensual" inputmode="decimal" value="${p.sueldoMensual??''}" placeholder="${k&&k.mensual&&k.sueldoMensual!=null?'Laudo: '+fmt(k.sueldoMensual):''}"></label>
    <label class="chk"><input type="checkbox" name="operativo"${p.operativo!==false?' checked':''}> Cuenta para el mínimo de operarios${ii('operativo')}</label>
+   <label class="chk"><input type="checkbox" name="enInformes"${enInf(p)?' checked':''}> Aparece en los informes de personal</label>
+   <label class="chk"><input type="checkbox" name="enBalance"${enBal(p)?' checked':''}> Suma al balance económico</label>
    <label class="chk"><input type="checkbox" name="presentismo"${p.presentismo!==false?' checked':''}> Cobra presentismo${ii('cobrapres')}</label>
    <label class="costo">Presentismo manual (vacío = laudo)${ii('pmanual')}<input name="presentismoManual" inputmode="decimal" value="${p.presentismoManual??''}" placeholder="${k?'Laudo: '+fmt(k.presentismo,0):''}"></label></div>
    <div class="calc costo">${calcPago(p)}</div>
@@ -790,7 +792,7 @@ function readFicha(){
   p.nombre=v('nombre').trim();p.apellidos=v('apellidos').trim();p.ci=v('ci').trim();p.tel=v('tel').trim();p.nacimiento=v('nacimiento');
   let movio=false;if(f.elements.area){const na=v('area');if(na&&na!==p.area){p.area=na;movio=!C.some(c=>c.area===na)}}p.cuadrillaId=movio?'':v('cuadrillaId');p.rol=v('rol');p.categoriaId=v('categoriaId');p.pago=v('pago');
   p.valorHoraManual=num(v('valorHoraManual'));p.sueldoMensual=num(v('sueldoMensual'));p.presentismoManual=num(v('presentismoManual'));
-  p.operativo=f.elements.operativo.checked;p.presentismo=f.elements.presentismo.checked;
+  p.operativo=f.elements.operativo.checked;{const ci=f.elements.enInformes.checked,cb=f.elements.enBalance.checked;p.enInformes=ci===infPorDef(p)?null:ci;p.enBalance=cb?null:false}p.presentismo=f.elements.presentismo.checked;
   p.dias=$$('#ficha [name=dia]:checked').map(x=>x.value);
   p.ingreso=v('ingreso');p.contrato=v('contrato');p.contratoFin=v('contratoFin');if(f.elements.carnetVence)p.carnetVence=v('carnetVence');p.estado=v('estado');p.bajaFecha=v('bajaFecha');
   p.habilitaciones=(p.habilitaciones||[]).map((h,i)=>({tipo:v('ht'+i),detalle:v('hd'+i).trim(),vence:v('hv'+i)}));
@@ -1040,7 +1042,8 @@ function rCfg(){
   <fieldset><legend>Listas</legend><div class="grid2">
    <label>Roles en cuadrilla (uno por línea)<textarea name="roles" rows="6">${esc((g.roles||[]).join('\n'))}</textarea></label>
    <label>Habilitaciones (una por línea)<textarea name="habilitaciones" rows="6">${esc((g.habilitaciones||[]).join('\n'))}</textarea></label>
-   <label>Roles compartidos entre áreas (uno por línea). No suman al costo de su área; en "Toda la empresa" se reparten entre las áreas<textarea name="rolesCompartidos" rows="3">${esc((g.rolesCompartidos||['Administrativo']).join('\n'))}</textarea></label></div></fieldset>
+   <label>Roles compartidos entre áreas (uno por línea). No suman al costo de su área; en "Toda la empresa" se reparten entre las áreas<textarea name="rolesCompartidos" rows="3">${esc((g.rolesCompartidos||['Administrativo']).join('\n'))}</textarea></label>
+   <label>Roles que no salen en los informes de personal (uno por línea). Quien cobra mensual tampoco sale. En la ficha de cada persona se puede cambiar<textarea name="rolesFueraInformes" rows="3">${esc(rolesFueraInf().join('\n'))}</textarea></label></div></fieldset>
   ${isSuper()?'<div class="foot"><button class="btn p" type="submit">Guardar datos generales</button></div>':''}`;
   hcalc();plegable($('#cfg'),'cfg');
   if(!isSuper())$$('#cfg input,#cfg select,#cfg textarea,#cfg button:not([data-plall])').forEach(x=>x.disabled=true);
@@ -1059,7 +1062,7 @@ function readCats(){const f=$('#cfg');return L.categorias.map((c,i)=>{const m=f.
   return {...c,nombre:f.elements['cn'+i].value.trim()||c.nombre,mensual:m,hora:m?null:val,sueldoMensual:m?val:null,presentismo:num(f.elements['cp'+i].value)}})}
 $('#cfg').addEventListener('submit',async e=>{
   e.preventDefault();if(!db||!isSuper())return;const f=e.target,v=n=>f.elements[n].value,n_=n=>num(v(n));
-  const g={...G0,factorCargas:n_('factorCargas'),rolesCompartidos:v('rolesCompartidos').split('\n').map(x=>x.trim()).filter(Boolean),ingresoConIva:n_('ingresoConIva'),iva:n_('iva'),ingresoVigencia:v('ingresoVigencia'),periodoInicio:n_('periodoInicio'),periodoFin:n_('periodoFin'),
+  const g={...G0,factorCargas:n_('factorCargas'),rolesCompartidos:v('rolesCompartidos').split('\n').map(x=>x.trim()).filter(Boolean),rolesFueraInformes:v('rolesFueraInformes').split('\n').map(x=>x.trim()).filter(Boolean),ingresoConIva:n_('ingresoConIva'),iva:n_('iva'),ingresoVigencia:v('ingresoVigencia'),periodoInicio:n_('periodoInicio'),periodoFin:n_('periodoFin'),
    jornada:{lv:{inicio:v('lvi'),fin:v('lvf'),descanso:n_('lvd')},fds:{inicio:v('fdi'),fin:v('fdf'),descanso:n_('fdd')},horasJornal:n_('horasJornal')},
    mult:Object.fromEntries(['extra','extraEspecial','nocturna','extraNocturna','especial','feriadoTrabajado'].map(k=>[k,n_('m_'+k)])),
    nocturnidad:{desde:v('nd'),hasta:v('nh'),minHoras:n_('nmin')},
@@ -1240,6 +1243,13 @@ const vhCat=(id,f)=>{const k=f?catEn(id,f):cat(id);return k&&!k.mensual?k.hora:n
 function pctPat(){const p=G?.patronal||{};return((+p.jubilatorio||0)*(1-(+p.bonificacion||0)/100)+(+p.fonasa||0)+(+p.frl||0)+(+p.fgcl||0)+(+p.bse||0))/100}
 const kCargas=()=>+(G?.factorCargas)||1.35;
 const esComp=p=>(G?.rolesCompartidos||['Administrativo']).includes(p?.rol);
+/* quién sale en informes y quién suma al balance (pedido de Ro, 29-12): casillas en la ficha; si no se tocaron, informes según rol y pago, balance siempre */
+const rolesFueraInf=()=>G?.rolesFueraInformes||[...new Set([...(G?.rolesCompartidos||['Administrativo']),'Supervisor'])];
+const infPorDef=p=>!(rolesFueraInf().includes(p?.rol)||p?.pago==='mensual');
+const enInf=p=>!!p&&(p.enInformes??infPorDef(p));
+const enBal=p=>!!p&&(p.enBalance??true);
+const perI=id=>{const p=per(id);return p&&enInf(p)?p:undefined};
+const PI=()=>P.filter(enInf);
 function pctProv(){const p=G?.provisiones||{};return((+p.aguinaldo||0)+(+p.licencia||0)+(+p.salarioVacacional||0))/100}
 function presMonto(p,f){if(p.presentismo===false)return 0;return p.presentismoManual??(f?catEn(p.categoriaId,f):cat(p.categoriaId))?.presentismo??0}
 function sugerencia(c){if(c.susp)return['pierde','Suspensión'];if(c.fsa)return['pierde',`${c.fsa} FSA`];if(c.cert>=2)return['pierde',`${c.cert} días certificados`];
@@ -1281,11 +1291,11 @@ function calcRango(desde,hasta,partesList,decisiones,conPres){
     r.egreso=p.estado==='baja'&&p.liquidacion&&p.bajaFecha>=desde&&p.bajaFecha<=hasta?(+p.liquidacion.costo||0):0;
     rows.push(r)}
   const k=kCargas(),T={nominal:0,ahorro:0,cobertura:0,extras:0,egreso:0},sh=(pctPat()+pctProv())>0?pctPat()/(pctPat()+pctProv()):1;let comp=0;
-  for(const r of rows){if(esComp(r.p)){comp+=r.nominal*k+r.egreso;continue}T.egreso+=r.egreso;T.nominal+=r.nominal;T.ahorro+=r.ahorro;T.cobertura+=r.cobertura;T.extras+=r.extras}
+  for(const r of rows){if(!enBal(r.p))continue;if(esComp(r.p)){comp+=r.nominal*k+r.egreso;continue}T.egreso+=r.egreso;T.nominal+=r.nominal;T.ahorro+=r.ahorro;T.cobertura+=r.cobertura;T.extras+=r.extras}
   const ing=ingresoEn(hasta);
   return{desde,hasta,rows,k,ing,comp,nominal:T.nominal,pat:T.nominal*(k-1)*sh,prov:T.nominal*(k-1)*(1-sh),egreso:T.egreso,costo:T.nominal*k+T.egreso,ahorroB:T.ahorro*k,cob:T.cobertura*k,extras:T.extras*k,
     neto:T.ahorro*k,resultado:ing-T.nominal*k-T.egreso,sinParte:sinParte.size,proy:rows.reduce((s,r)=>Math.max(s,r.proy),0),
-    perdidos:rows.filter(r=>r.presEf==='pierde').length,decidir:rows.filter(r=>r.sug==='decidir'&&!r.dec).length};
+    perdidos:rows.filter(r=>r.presEf==='pierde').length,fueraBal:rows.filter(r=>!enBal(r.p)).length,decidir:rows.filter(r=>r.sug==='decidir'&&!r.dec).length};
 }
 function ajustarIng(R,ci){if(!R)return R;const gs=ci?.gastos||{};R.ingContrato=R.ing;if(gs.ingreso!=null&&gs.ingreso!=='')R.ing=+gs.ingreso;R.adic=(ci?.adicionales||[]).reduce((s,a)=>s+(+a.monto||0),0);R.ing+=R.adic;R.resultado=R.ing-R.costo;return R}
 function calcular(){if(!perId||!G||!L)return null;const{desde,hasta}=rango(perId);return ajustarIng(calcRango(desde,hasta,partesP,cierre?.decisiones,true),cierre)}
@@ -1293,7 +1303,7 @@ function calcular(){if(!perId||!G||!L)return null;const{desde,hasta}=rango(perId
 function rBalTodas(){const{desde,hasta}=rango(perId),Pall=P,IHall=IH,filas=[];
   for(const a of AR.filter(x=>x.activa!==false)){const ci=cierresAll[a.id+'__'+perId];P=Pall.filter(p=>p.area===a.id);IH=IHall.filter(x=>x.area===a.id);
     let R=null;try{R=calcRango(desde,hasta,partesP.filter(x=>x.area===a.id),ci?.decisiones,true);if(R&&!a.contrato&&!(ci?.gastos?.ingreso!=null))R.ing=0;R=ajustarIng(R,ci)}finally{P=Pall;IH=IHall}
-    if(!R)continue;const g=ci?.gastos||{},ic=(+g.insumos||0)+(+g.combustible||0)+(+g.varios||0);filas.push({a,R,ic,tot:R.costo+ic,personas:Pall.filter(p=>p.area===a.id&&activa(p)&&!esComp(p)).length})}
+    if(!R)continue;const g=ci?.gastos||{},ic=(+g.insumos||0)+(+g.combustible||0)+(+g.varios||0);filas.push({a,R,ic,tot:R.costo+ic,personas:Pall.filter(p=>p.area===a.id&&activa(p)&&!esComp(p)&&enBal(p)).length})}
   const comp=filas.reduce((s,f)=>s+f.R.comp,0),totC=filas.reduce((s,f)=>s+f.tot,0)||1;
   for(const f of filas){f.pct=f.tot/totC;f.adm=comp*f.pct;f.res=f.R.ing-f.tot-f.adm}
   const T=filas.reduce((t,f)=>({ing:t.ing+f.R.ing,costo:t.costo+f.R.costo,ic:t.ic+f.ic,adm:t.adm+f.adm,res:t.res+f.res,aho:t.aho+f.R.neto,pers:t.pers+f.personas}),{ing:0,costo:0,ic:0,adm:0,res:0,aho:0,pers:0});
@@ -1354,7 +1364,7 @@ function rBal(){
   const rows=R.rows.filter(r=>(r.p.pago!=='mensual'||r.ahorro)&&(!bc||r.p.cuadrillaId===bc)&&(!bq||full(r.p).toLowerCase().includes(bq))).sort(ORD[bo]||ORD.cu);
   $('#btab tbody').innerHTML=rows.map(r=>{const p=r.p,aus=[r.fca&&r.fca+' FCA',r.fsa&&r.fsa+' FSA',r.cert&&r.cert+' cert.',r.susp&&r.susp+' susp.',r.lic&&r.lic+' lic.'].filter(Boolean).join(' · ');
     const mot=cierre?.decisiones?.[p.id]?.motivo||'';
-    return `<tr data-bp="${esc(p.id)}"><td><div class="who">${av(p)}<div><span class="nm">${esc(full(p))}</span><br><span class="ci">${esc(cuad(p.cuadrillaId)?'Cuadrilla '+cuad(p.cuadrillaId).nombre:'')}</span></div></div></td>
+    return `<tr data-bp="${esc(p.id)}"><td><div class="who">${av(p)}<div><span class="nm">${esc(full(p))}</span>${enBal(p)?'':' <span class="tag">No suma al balance</span>'}<br><span class="ci">${esc(cuad(p.cuadrillaId)?'Cuadrilla '+cuad(p.cuadrillaId).nombre:'')}</span></div></div></td>
     <td class="n">${r.dias}</td><td>${aus||'<span class="muted">—</span>'}</td><td class="n">${r.extras?$$m(r.extras):'—'}</td><td class="n">${$$m(r.nominal)}</td><td class="n">${r.ahorro?$$m(r.ahorro):'—'}</td>
     <td>${r.pres?`<span class="tag ${r.sug==='pierde'?'b':r.sug==='decidir'?'w':''}">${r.sug==='decidir'?'A decidir':r.sug==='pierde'?'Sugerido: pierde':'Sugerido: mantiene'} · ${esc(r.why)}</span>
       <div class="dec"><select data-dk="d"${ed?'':' disabled'} aria-label="Decisión de presentismo">${opt([['mantiene','Mantiene'],['pierde','Pierde'],['perdonado','Perdonado']],r.dec||'','Según sugerencia')}</select><input data-dk="motivo" placeholder="Motivo" value="${esc(mot)}"${ed?'':' disabled'}></div>
@@ -1419,13 +1429,13 @@ function infInit(){if($('#idesde').value)return;const{desde,hasta}=rango(perDe(i
   const m=new Date();$('#imes').value=`${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}`}
 function infFiltros(){const keep=(s,h)=>{const v=s.value;s.innerHTML=h;s.value=v};
   keep($('#icu'),'<option value="">Todas las cuadrillas</option>'+C.map(c=>`<option value="${esc(c.id)}">Cuadrilla ${esc(c.nombre)}</option>`).join(''));
-  keep($('#ipe'),'<option value="">Todas las personas</option>'+P.filter(p=>activa(p)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>`<option value="${esc(p.id)}">${esc(full(p))}</option>`).join(''));
+  keep($('#ipe'),'<option value="">Todas las personas</option>'+P.filter(p=>activa(p)&&enInf(p)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>`<option value="${esc(p.id)}">${esc(full(p))}</option>`).join(''));
   keep($('#icu2'),'<option value="">Todas</option>'+C.map(c=>`<option value="${esc(c.id)}">Cuadrilla ${esc(c.nombre)}</option>`).join(''))}
 async function generar(){
   const d=$('#idesde').value,h=$('#ihasta').value;if(!d||!h||d>h)return toast('Revisá las fechas');if(!db)return;
   $('#igen').disabled=true;$('#ires').innerHTML='<p class="muted">Calculando…</p>';
   try{const s=await db.collection('partes').where('fecha','>=',d).where('fecha','<=',h).get();
-    const R=calcRango(d,h,s.docs.map(x=>x.data()),cierresAll[perDe(h)]?.decisiones||null,false);
+    const R=calcRango(d,h,s.docs.map(x=>x.data()),cierresAll[perDe(h)]?.decisiones||null,false);R.rows=R.rows.filter(r=>enInf(r.p));
     if(!SNOV.length){try{const q=await db.collection('novedades').get();SNOV=q.docs.map(x=>({id:x.id,...x.data()}))}catch{}}
     const SL=sanciones().filter(x=>x.fecha>=d&&x.fecha<=h),h2=h<hoyI()?h:hoyI();for(const r of R.rows){const m=SL.filter(x=>x.personaId===r.p.id);r.sv=m.filter(x=>x.tipo==='verbal').length;r.so=m.filter(x=>x.tipo==='obs'||x.tipo==='amon').length;r.su=m.filter(x=>x.tipo==='ultima').length;r.sancL=m;try{r.leg=await legajoDatos(r.p,d,h2)}catch{r.leg=null}}
     ultInf=R;rInf()}
@@ -1756,7 +1766,7 @@ async function genOI(t){
     csv=[['Período','Ingreso sin IVA','Costo personal','Insumos','Combustible','Resultado','Ahorro por ausencias'],...filas.map(f=>[f.id,f.ing,f.costo,f.ins,f.com,f.res,f.aho])]}
   else if(t==='semana'){
     const pm=porDiaDe(await partesRango(d,h)),W=['L','M','X','J','V','S','D'],T=Object.fromEntries(W.map(w=>[w,0])),rows=[];
-    for(const p of P){if(!p.cuadrillaId)continue;const c=Object.fromEntries(W.map(w=>[w,0]));let tot=0;
+    for(const p of PI()){if(!p.cuadrillaId)continue;const c=Object.fromEntries(W.map(w=>[w,0]));let tot=0;
       const hh=h<iso(today())?h:iso(today());for(let x=pd(d);iso(x)<=hh;x.setDate(x.getDate()+1)){const f=iso(x);if(!enPlantel(p,f)||!trabaja(p,f)||feriado(f))continue;const e=estadoDe(p,f,pm[f+'_'+p.cuadrillaId]);
         if(['fca','fsa','suspension','cert_bps','cert_bse'].includes(e)){const w=LETRA[x.getDay()];c[w]++;T[w]++;tot++}}
       if(tot)rows.push([p,c,tot])}
@@ -1771,12 +1781,12 @@ async function genOI(t){
     for(const x of list)for(const[pid,it]of Object.entries(x.items||{})){const r=M[pid]??={t:0,tm:[],s:0,sm:[],det:[]};
       if(it.llegada){r.t++;r.tm.push(minH(it.llegada));r.det.push(`${fd(x.fecha)} llegó ${it.llegada}${it.motivo?' ('+it.motivo+')':''}`)}else if(+it.tardeMin){r.t++;r.det.push(`${fd(x.fecha)} ${it.tardeMin} min tarde`)}
       if(it.salida){r.s++;r.sm.push(minH(it.salida));r.det.push(`${fd(x.fecha)} se retiró ${it.salida}${it.motivo?' ('+it.motivo+')':''}`)}else if(+it.retiro){r.s++;r.det.push(`${fd(x.fecha)} retiro ${it.retiro} h`)}}
-    const rows=Object.entries(M).map(([pid,r])=>[per(pid),r]).filter(([p,r])=>p&&(r.t||r.s)).sort((a,b)=>b[1].t+b[1].s-a[1].t-a[1].s);
+    const rows=Object.entries(M).map(([pid,r])=>[perI(pid),r]).filter(([p,r])=>p&&(r.t||r.s)).sort((a,b)=>b[1].t+b[1].s-a[1].t-a[1].s);
     const prom=a=>a.length?hhmm(a.reduce((x,y)=>x+y,0)/a.length):'—';
     html=tablaOI(['Persona','Llegadas tarde','Hora promedio de llegada','Salidas temprano','Hora promedio de salida'],rows.map(([p,r])=>[nomCelda(p)+`<div class="ci" style="margin:4px 0 0 44px">${esc(r.det.slice(-6).join(' · '))}</div>`,r.t||'—',prom(r.tm),r.s||'—',prom(r.sm)]))+`<p class="small muted">Del ${fd(d)} al ${fd(h)}. No afectan el sueldo ni el presentismo: es solo registro.</p>`;
     csv=[['Persona','Cuadrilla','Llegadas tarde','Hora promedio llegada','Salidas temprano','Hora promedio salida','Detalle'],...rows.map(([p,r])=>[full(p),cuad(p.cuadrillaId)?.nombre||'',r.t,prom(r.tm),r.s,prom(r.sm),r.det.join(' | ')])]}
   else if(t==='extras'){
-    const R=calcRango(d,h,await partesRango(d,h),null,false),k=R.k,rows=R.rows.filter(r=>r.extras>0||r.dif>0).sort((a,b)=>b.extras-a.extras);
+    const R=calcRango(d,h,await partesRango(d,h),null,false),k=R.k,rows=R.rows.filter(r=>enInf(r.p)&&(r.extras>0||r.dif>0)).sort((a,b)=>b.extras-a.extras);
     const hs=r=>Object.values(r.h).reduce((s,x)=>s+x,0),porCu={};for(const r of rows){const c=cuad(r.p.cuadrillaId)?.nombre||'—';porCu[c]=(porCu[c]||0)+r.extras*k}
     html=`<div class="stats">${Object.entries(porCu).map(([c,v])=>`<div class="stat"><b>${$n(v)}</b><span>Cuadrilla ${esc(c)} (con cargas)</span></div>`).join('')}</div>
       ${tablaOI(['Persona',...HK.map(x=>x[1]+' (h)'),'Diferencial (h)','Costo nominal','Costo con cargas'],rows.map(r=>[nomCelda(r.p),...HK.map(([x])=>r.h[x]?fmt(r.h[x],1):'—'),r.dif?fmt(r.dif,1):'—',$n(r.extras),$n(r.extras*k)]),
@@ -1785,7 +1795,7 @@ async function genOI(t){
     csv=[['Persona','Cuadrilla',...HK.map(x=>x[1]+' (h)'),'Diferencial (h)','Costo nominal','Costo con cargas'],...rows.map(r=>[full(r.p),cuad(r.p.cuadrillaId)?.nombre||'',...HK.map(([x])=>r.h[x]||0),r.dif,r.extras,r.extras*k])]}
   else if(t==='presentismo'){
     const pid=perDe(h||iso(today())),rg=rango(pid),dec=cierresAll[pid]?.decisiones||(pid===perId?cierre?.decisiones:null);
-    const R=calcRango(rg.desde,rg.hasta,await partesRango(rg.desde,rg.hasta),dec,true),rows=R.rows.filter(r=>r.pres>0);
+    const R=calcRango(rg.desde,rg.hasta,await partesRango(rg.desde,rg.hasta),dec,true),rows=R.rows.filter(r=>enInf(r.p)&&r.pres>0);
     const porCat={};for(const r of rows){const c=cat(r.p.categoriaId)?.nombre||'—',x=porCat[c]??={cob:0,pier:0,mc:0,mp:0};if(r.presEf==='pierde'){x.pier++;x.mp+=r.pres}else{x.cob++;x.mc+=r.pres}}
     const lab={mantiene:'Cobra',pierde:'Pierde',perdonado:'Perdonado'};
     html=`<p class="small muted">Período ${fd(rg.desde)} al ${fd(rg.hasta)} ${cierresAll[pid]?.estado==='cerrado'?'· cerrado':'· abierto: según sugerencia o lo que ya decidiste'}. Se toma el período que contiene la fecha "Hasta".</p>
@@ -1793,7 +1803,7 @@ async function genOI(t){
       <h3 style="margin:18px 0 8px">Por persona</h3>${tablaOI(['Persona','Categoría','Monto','Resultado','Motivo'],rows.sort((a,b)=>(a.presEf==='pierde'?0:1)-(b.presEf==='pierde'?0:1)).map(r=>[nomCelda(r.p),esc(cat(r.p.categoriaId)?.nombre||''),$n(r.pres),lab[r.presEf]||r.presEf,esc(dec?.[r.p.id]?.motivo||r.why)]))}`;
     csv=[['Persona','Cuadrilla','Categoría','Monto','Resultado','Motivo'],...rows.map(r=>[full(r.p),cuad(r.p.cuadrillaId)?.nombre||'',cat(r.p.categoriaId)?.nombre||'',r.pres,lab[r.presEf]||r.presEf,dec?.[r.p.id]?.motivo||r.why])]}
   else if(t==='talles'){
-    const act=P.filter(p=>activa(p)),cols=UNIF,tot={};for(const[k]of cols){tot[k]={};for(const p of act){const v=String(p.uniforme?.[k]??'').trim();if(v)tot[k][v]=(tot[k][v]||0)+1}}
+    const act=PI().filter(p=>activa(p)),cols=UNIF,tot={};for(const[k]of cols){tot[k]={};for(const p of act){const v=String(p.uniforme?.[k]??'').trim();if(v)tot[k][v]=(tot[k][v]||0)+1}}
     const sin=act.filter(p=>!cols.some(([k])=>p.uniforme?.[k]));
     html=`${tablaOI(['Persona',...cols.map(c=>c[1])],act.sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>[nomCelda(p),...cols.map(([k])=>p.uniforme?.[k]||'—')]))}
       ${sin.length?`<p class="small muted">Sin talles cargados: ${esc(sin.map(full).join(', '))}. Se completan en la ficha de cada uno.</p>`:''}
@@ -1801,7 +1811,7 @@ async function genOI(t){
     csv=[['Persona','Cuadrilla',...cols.map(c=>c[1])],...act.map(p=>[full(p),cuad(p.cuadrillaId)?.nombre||'',...cols.map(([k])=>p.uniforme?.[k]||'')])]}
   else if(t==='cert'){
     const y=(h||iso(today())).slice(0,4),ini=y+'-01-01',fin=y+'-12-31',hoy=iso(today()),M={};
-    for(const a of A){if(!String(a.tipo).startsWith('cert'))continue;const p=per(a.personaId);if(!p)continue;
+    for(const a of A){if(!String(a.tipo).startsWith('cert'))continue;const p=perI(a.personaId);if(!p)continue;
       const hasta=[a.alta?iso(new Date(pd(a.alta).getTime()-864e5)):null,a.hasta,hoy,fin].filter(Boolean).sort()[0],desde=a.desde>ini?a.desde:ini;if(hasta<desde)continue;
       const dias=Math.round((pd(hasta)-pd(desde))/864e5)+1,r=M[p.id]??={p,bps:0,bse:0,det:[]};r[a.tipo==='cert_bse'?'bse':'bps']+=dias;
       let est='';if(a.alta){const e=pd(a.alta);e.setDate(e.getDate()+(a.tipo==='cert_bse'?G?.estabilidad?.bse??180:G?.estabilidad?.bps??30));est=` · estabilidad hasta ${fd(iso(e))}`}
@@ -1812,7 +1822,7 @@ async function genOI(t){
   else if(t==='sanc'){
     if(!SNOV.length){try{const q=await db.collection('novedades').get();SNOV=q.docs.map(x=>({id:x.id,...x.data()}))}catch{}}
     const cu=$('#icu').value,pe=$('#ipe').value,MN=id=>smod().motivos.find(m=>m.id===id)?.nombre||id||'Sin motivo',TC={verbal:'',obs:'w',amon:'w',ultima:'b',suspension:'b'};
-    const L=sanciones().map(x=>({...x,p:per(x.personaId)})).filter(x=>x.p&&x.fecha>=d&&x.fecha<=h&&(!cu||x.p.cuadrillaId===cu)&&(!pe||x.p.id===pe));
+    const L=sanciones().map(x=>({...x,p:perI(x.personaId)})).filter(x=>x.p&&x.fecha>=d&&x.fecha<=h&&(!cu||x.p.cuadrillaId===cu)&&(!pe||x.p.id===pe));
     const porT=Object.fromEntries(STIPOS.map(([k])=>[k,L.filter(x=>x.tipo===k).length])),dias=L.filter(x=>x.tipo==='suspension').reduce((t,x)=>t+(+x.dias||0),0);
     const porM={};for(const x of L)porM[x.motivo||'']=(porM[x.motivo||'']||0)+1;
     const porP={};for(const x of L){const r=porP[x.personaId]??={p:x.p,L:[],dias:0};r.L.push(x);if(x.tipo==='suspension')r.dias+=+x.dias||0}
@@ -1825,27 +1835,27 @@ async function genOI(t){
       :'<p class="muted">No hay sanciones en ese rango con esos filtros.</p>'}`;
     csv=[['Persona','Cuadrilla','Fecha','Hasta','Tipo','Motivo','Días','Por la falta del','Detalle','Cargó'],...L.sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(x=>[full(x.p),cuad(x.p.cuadrillaId)?.nombre||'',x.fecha,x.hasta||'',stNom(x.tipo),MN(x.motivo),x.dias||'',x.doc?.sancionOrigen?.fecha||'',x.detalle||'',x.porNombre||''])]}
   else if(t==='faltas'){
-    const cu=$('#icu').value,pe=$('#ipe').value,T=FTIPOS,hoy=iso(today()),h2=h<hoy?h:hoy,list=await partesRango(d,h2),gente=P.filter(p=>(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)),G_={};
+    const cu=$('#icu').value,pe=$('#ipe').value,T=FTIPOS,hoy=iso(today()),h2=h<hoy?h:hoy,list=await partesRango(d,h2),gente=PI().filter(p=>(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)),G_={};
     const add=(p,x)=>(G_[p.id]??={p,L:[]}).L.push(x);
-    for(const x of list)for(const[pid,it]of Object.entries(x.items||{})){const p=per(pid);if(!p||!gente.includes(p))continue;
+    for(const x of list)for(const[pid,it]of Object.entries(x.items||{})){const p=perI(pid);if(!p||!gente.includes(p))continue;
       if(it.estado==='cumple'&&T.has('cumple'))add(p,{f:x.fecha,tipo:'cumple',dias:0,det:[it.motivo,it.nota].filter(Boolean).join(' · '),por:it.porNombre||''});
       if(['fca','fsa'].includes(it.estado)&&T.has(it.estado)&&!ausDe(pid,x.fecha))add(p,{f:x.fecha,tipo:it.estado,dias:1,det:[it.aviso!=null&&it.estado==='fca'?`avisó ${it.aviso} d antes`:'',it.motivo].filter(Boolean).join(' · '),por:it.porNombre||''});
       if(T.has('tarde')){if(it.llegada||+it.tardeMin)add(p,{f:x.fecha,tipo:'tarde',dias:0,det:[it.llegada?`llegó ${it.llegada}`:`${it.tardeMin} min tarde`,it.motivo,it.nota].filter(Boolean).join(' · '),por:it.porNombre||''});if(it.salida||+it.retiro)add(p,{f:x.fecha,tipo:'retiro',dias:0,det:[it.salida?`se retiró ${it.salida}`:`retiro ${it.retiro} h`,it.motivo,it.nota].filter(Boolean).join(' · '),por:it.porNombre||''})}}
-    for(const a of A){const p=per(a.personaId);if(!p||!gente.includes(p))continue;const ce=String(a.tipo).startsWith('cert'),k=ce?'cert':a.tipo;if(!T.has(k))continue;
+    for(const a of A){const p=perI(a.personaId);if(!p||!gente.includes(p))continue;const ce=String(a.tipo).startsWith('cert'),k=ce?'cert':a.tipo;if(!T.has(k))continue;
       const fin=a.alta?masD(a.alta,-1):(a.hasta||h2);if(a.desde>h2||fin<d)continue;const i0=a.desde<d?d:a.desde,i1=fin>h2?h2:fin;let n=0;for(let x=i0;x<=i1;x=masD(x,1))if(trabaja(p,x)&&!feriado(x))n++;
       add(p,{f:a.desde,hasta:a.alta?masD(a.alta,-1):a.hasta,tipo:a.tipo,dias:n,det:[a.dias&&a.tipo!=='licencia'?a.dias+' días':'',a.motivo,a.alta?'alta '+fd(a.alta):ce?'sin alta todavía':''].filter(Boolean).join(' · '),por:a.porNombre||''})}
     const R=Object.values(G_).map(g=>({...g,L:g.L.sort((a,b)=>a.f.localeCompare(b.f)),n:g.L.filter(x=>x.dias).reduce((t,x)=>t+x.dias,0)})).sort((a,b)=>b.n-a.n||b.L.length-a.L.length||(a.p.apellidos||'').localeCompare(b.p.apellidos||''));
     const TN={fca:'FCA',fsa:'FSA',cert_bps:'Certificado BPS',cert_bse:'Certificado BSE',suspension:'Suspensión',licencia:'Licencia',tarde:'Llegada tarde',retiro:'Retiro anticipado',cumple:'Cumpleaños (día libre)'},TC={cumple:'f',fca:'w',fsa:'b',cert_bps:'',cert_bse:'',suspension:'b',licencia:'f',tarde:'',retiro:''};
     FALTAS={R,d,h:h2,TN};
     html=`<div class="bar" style="margin:0 0 12px;flex-wrap:wrap;gap:6px 14px">${FTOP.map(([k,t])=>`<label class="chk"><input type="checkbox" data-ft="${k}"${T.has(k)?' checked':''}> ${t}</label>`).join('')}<button type="button" class="btn sm" id="fpdf" style="margin-left:auto">Descargar PDF</button></div>
-      <p class="small muted" style="margin:0 0 10px">Del ${fd(d)} al ${fd(h2)}${cu?' · cuadrilla '+esc(cuad(cu)?.nombre||''):''}${pe?' · '+esc(full(per(pe))):''} · ${R.length} ${R.length===1?'persona':'personas'} · ${R.reduce((t,r)=>t+r.n,0)} días de ausencia</p>
+      <p class="small muted" style="margin:0 0 10px">Del ${fd(d)} al ${fd(h2)}${cu?' · cuadrilla '+esc(cuad(cu)?.nombre||''):''}${pe?' · '+esc(full(perI(pe))):''} · ${R.length} ${R.length===1?'persona':'personas'} · ${R.reduce((t,r)=>t+r.n,0)} días de ausencia</p>
       ${R.length?R.map(r=>`<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(full(r.p))}</b><span class="small muted">${esc(cuad(r.p.cuadrillaId)?.nombre?'Cuadrilla '+cuad(r.p.cuadrillaId).nombre+' · ':'')}${r.n} ${r.n===1?'día':'días'}</span></div>
         ${r.L.map(x=>`<div class="small" style="padding:5px 0;border-top:1px solid var(--line);margin-top:5px"><b>${fd(x.f)}</b>${x.hasta&&x.hasta!==x.f?' al '+fd(x.hasta):''} · <span class="tag ${TC[x.tipo]}">${TN[x.tipo]}</span>${x.dias>1?` (${x.dias} días)`:''}${x.det?' · '+esc(x.det):''}${x.por?` <span class="muted">· cargó ${esc(x.por)}</span>`:''}</div>`).join('')}</div>`).join(''):'<p class="muted">Nadie faltó en ese rango con esos filtros.</p>'}`;
     csv=[['Persona','Cuadrilla','Fecha','Hasta','Tipo','Días','Detalle','Cargó'],...R.flatMap(r=>r.L.map(x=>[full(r.p),cuad(r.p.cuadrillaId)?.nombre||'',x.f,x.hasta||'',TN[x.tipo],x.dias,x.det,x.por]))]}
   else if(t==='lics'){
     const f=h&&h<iso(today())?h:iso(today()),yy=+f.slice(0,4),d0=(yy-1)+'-01-01',pl=await partesRango(d0,f),FA={};
     for(const x of pl)for(const[pid,it]of Object.entries(x.items||{}))if(['fca','fsa'].includes(it.estado))(FA[pid]??=new Set()).add(x.fecha);
-    const lic=licDe(yy),rows=P.filter(p=>!esComp(p)&&activa(p,f)&&(!p.ingreso||p.ingreso<=f)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>({p,LI:licInfo(p,f,FA[p.id]),ls:lic.filter(a=>a.personaId===p.id).sort((a,b)=>a.desde.localeCompare(b.desde))}));
+    const lic=licDe(yy),rows=PI().filter(p=>enInf(p)&&activa(p,f)&&(!p.ingreso||p.ingreso<=f)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>({p,LI:licInfo(p,f,FA[p.id]),ls:lic.filter(a=>a.personaId===p.id).sort((a,b)=>a.desde.localeCompare(b.desde))}));
     const T=rows.reduce((t,{LI})=>({ant:t.ant+LI.ant,goz:t.goz+LI.goz,prog:t.prog+LI.prog,disp:t.disp+LI.disp,act:t.act+LI.act}),{ant:0,goz:0,prog:0,disp:0,act:0});
     const det=ls=>ls.map(a=>`${fd(a.desde)} al ${a.hasta?fd(a.hasta):'?'}`).join(' · ');
     html=tablaOI(['Persona',`Generada ${yy-1}`,`Gozada ${yy}`,'Programada','Le quedan',`Generada ${yy} a la fecha`,'Licencias'],rows.map(({p,LI,ls})=>[nomCelda(p),fmt(LI.ant,1),LI.goz,LI.prog||'—',fmt(LI.disp,1),fmt(LI.act,1),esc(det(ls))||'—']),['Total',fmt(T.ant,1),T.goz,T.prog,fmt(T.disp,1),fmt(T.act,1),''])
@@ -1854,7 +1864,7 @@ async function genOI(t){
   else if(t==='provis'){
     const f=h&&h<iso(today())?h:iso(today()),d0=[semIni(f),(+f.slice(0,4)-1)+'-01-01'].sort()[0],pl=await partesRango(d0,f),FA={};
     for(const x of pl)for(const[pid,it]of Object.entries(x.items||{}))if(['fca','fsa'].includes(it.estado))(FA[pid]??=[]).push({estado:it.estado,fecha:x.fecha});
-    const rows=P.filter(p=>activa(p,f)&&(!p.ingreso||p.ingreso<=f)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>{const fa=FA[p.id]||[];return{p,L:calcLiq(p,f,'',{licPend:0},fa),LI:licInfo(p,f,new Set(fa.map(x=>x.fecha)))}});
+    const rows=PI().filter(p=>activa(p,f)&&(!p.ingreso||p.ingreso<=f)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>{const fa=FA[p.id]||[];return{p,L:calcLiq(p,f,'',{licPend:0},fa),LI:licInfo(p,f,new Set(fa.map(x=>x.fecha)))}});
     const T=rows.reduce((t,{L,LI})=>({ag:t.ag+L.ag,d:t.d+L.licD,lic:t.lic+L.lic,sv:t.sv+L.sv,ant:t.ant+LI.ant,goz:t.goz+LI.goz,sal:t.sal+LI.saldo}),{ag:0,d:0,lic:0,sv:0,ant:0,goz:0,sal:0}),yy=+f.slice(0,4);
     html=`<div class="stats" style="margin-bottom:14px"><div class="stat"><b>${$n(T.ag)}</b><span>Aguinaldo devengado desde el ${fd(semIni(f))}</span></div><div class="stat"><b>${$n(T.lic+T.sv)}</b><span>Licencia y salario vacacional generados en ${f.slice(0,4)}</span></div><div class="stat"><b>${$n(T.ag+T.lic+T.sv)}</b><span>Total acumulado al ${fd(f)}</span></div></div>
       ${tablaOI(['Persona',`Licencia ${yy-1} generada`,`Gozada en ${yy}`,'Le quedan',`Generada ${yy} a la fecha`,'Aguinaldo','Licencia $','Salario vacacional','Total $'],rows.map(({p,L,LI})=>[nomCelda(p),fmt(LI.ant,1),LI.goz,fmt(LI.saldo,1),fmt(L.licD,1),$n(L.ag),$n(L.lic),$n(L.sv),$n(L.ag+L.lic+L.sv)]),['Total',fmt(T.ant,1),T.goz,fmt(T.sal,1),fmt(T.d,1),$n(T.ag),$n(T.lic),$n(T.sv),$n(T.ag+T.lic+T.sv)])}
@@ -2650,20 +2660,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#legpdf,#f
 let OIP={vent:60,veces:3,cert:true};
 const ESCALA=['verbal','obs','ultima','suspension'];
 async function oiExtra(t,d,h){const cu=$('#icu').value,pe=$('#ipe').value,hoy=hoyI(),h2=h<hoy?h:hoy;
-  if(t==='carnet'){const gente=P.filter(p=>activa(p)&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)),ORD={vencido:0,porvencer:1,vigente:2,sin:3},EN={vencido:'Vencido',porvencer:'Por vencer',sin:'Sin dato',vigente:'Vigente'},TG={vencido:'b',porvencer:'w',sin:'',vigente:'f'};
+  if(t==='carnet'){const gente=PI().filter(p=>activa(p)&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)),ORD={vencido:0,porvencer:1,vigente:2,sin:3},EN={vencido:'Vencido',porvencer:'Por vencer',sin:'Sin dato',vigente:'Vigente'},TG={vencido:'b',porvencer:'w',sin:'',vigente:'f'};
     const R=gente.map(p=>({p,e:carnetEst(p),d:p.carnetVence?daysTo(pd(p.carnetVence)):null})).sort((a,b)=>ORD[a.e]-ORD[b.e]||(a.d??1e9)-(b.d??1e9)||full(a.p).localeCompare(full(b.p))),n=k=>R.filter(r=>r.e===k).length;
     return{html:`<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${n('vigente')}</b><span>Vigentes</span></div><div class="stat"><b>${n('porvencer')}</b><span>Vencen en ${carnetDias()} días o menos</span></div><div class="stat"><b>${n('vencido')}</b><span>Vencidos</span></div><div class="stat"><b>${n('sin')}</b><span>Sin fecha cargada</span></div></div>
       <div class="tw"><table class="stack"><thead><tr><th>Persona</th><th>Cuadrilla</th><th>Vence</th><th>Estado</th><th class="n">Días</th></tr></thead><tbody>${R.map(r=>`<tr><td><b>${esc(full(r.p))}</b></td><td>${esc(cuad(r.p.cuadrillaId)?.nombre||'—')}</td><td>${r.p.carnetVence?fd(r.p.carnetVence):'—'}</td><td><span class="tag ${TG[r.e]}">${EN[r.e]}</span></td><td class="n">${r.d==null?'':r.d<0?'hace '+(-r.d):r.d}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No hay personas con ese filtro.</td></tr>'}</tbody></table></div>
       <p class="small muted">La fecha se carga en la ficha de cada persona (Carnet de salud: vence) o con Exportar/Importar Excel. Los días de aviso se cambian en Datos generales → Plazos y alertas.</p>`,
       csv:[['Persona','Cédula','Cuadrilla','Vence','Estado','Días'],...R.map(r=>[full(r.p),r.p.ci||'',cuad(r.p.cuadrillaId)?.nombre||'',r.p.carnetVence||'',EN[r.e],r.d??''])]}}
   if(t==='legajo'){const csvL=(p,D)=>[['Faltas',D.faltas],['Tardes y retiros',D.tardes],['Certificados',D.certs],['Licencias',D.lics],['Sanciones',D.sanc],['Presentismo',D.pres]].flatMap(([s_,L])=>L.map(x=>[full(p),s_,x.f,x.h||'',x.dias||'',x.t,x.det||'']));
-    if(!pe){const gente=P.filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!p.ingreso||p.ingreso<=h2)&&(p.estado!=='baja'||(p.bajaFecha&&p.bajaFecha>=d))&&!esComp(p)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||''));
+    if(!pe){const gente=PI().filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!p.ingreso||p.ingreso<=h2)&&(p.estado!=='baja'||(p.bajaFecha&&p.bajaFecha>=d))&&enInf(p)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||''));
       const DS=[];for(const p of gente)DS.push([p,await legajoDatos(p,d,h2)]);
       return{html:`<div class="bar" style="margin:0 0 12px"><button type="button" class="btn p" id="legallpdf" data-pids="${esc(gente.map(p=>p.id).join(','))}">Descargar los ${gente.length} legajos en un PDF</button></div>`+DS.map(([p,D])=>legajoHtml(p,D,d,h2)).join('<div style="height:12px"></div>'),
         csv:[['Persona','Sección','Fecha','Hasta','Días','Tipo','Detalle'],...DS.flatMap(([p,D])=>csvL(p,D))]}}
-    const p=per(pe),D=await legajoDatos(p,d,h2);
+    const p=perI(pe);if(!p)return{html:'<p class="muted">Esa persona no sale en los informes. Se cambia en su ficha.</p>'};const D=await legajoDatos(p,d,h2);
     return{html:legajoHtml(p,D,d,h2),csv:[['Sección','Fecha','Hasta','Días','Tipo','Detalle'],...[['Faltas',D.faltas],['Tardes y retiros',D.tardes],['Certificados',D.certs],['Licencias',D.lics],['Sanciones',D.sanc],['Presentismo',D.pres]].flatMap(([s_,L])=>L.map(x=>[s_,x.f,x.h||'',x.dias||'',x.t,x.det||'']))]}}
-  if(t==='perfecta'){const M=porDiaDe(await partesRango(d,h2)),gente=P.filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)&&(!p.ingreso||p.ingreso<=h2)&&(p.estado!=='baja'||(p.bajaFecha&&p.bajaFecha>=d))&&!esComp(p));
+  if(t==='perfecta'){const M=porDiaDe(await partesRango(d,h2)),gente=PI().filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)&&(!p.ingreso||p.ingreso<=h2)&&(p.estado!=='baja'||(p.bajaFecha&&p.bajaFecha>=d))&&enInf(p));
     const R=gente.map(p=>{let dias=0,inc=[];for(let f=d;f<=h2;f=masD(f,1)){if(!enPlantel(p,f)||!trabaja(p,f)||feriado(f))continue;const items=M[f+'_'+p.cuadrillaId],e=estadoDe(p,f,items),it=items?.[p.id]||{};
         if(['fca','fsa','suspension'].includes(e)||(OIP.cert&&String(e).startsWith('cert')))inc.push(fd(f)+' '+(EL[e]||e));else if(['presente','lluvia','cumple'].includes(e))dias++;
         if(it.llegada||+it.tardeMin)inc.push(fd(f)+' llegó tarde');if(it.salida||+it.retiro)inc.push(fd(f)+' se retiró antes')}return{p,dias,inc}});
@@ -2676,7 +2686,7 @@ async function oiExtra(t,d,h){const cu=$('#icu').value,pe=$('#ipe').value,hoy=ho
       csv:[['Persona','Cuadrilla','Días trabajados','Incidencias'],...R.sort((a,b)=>a.inc.length-b.inc.length).map(r=>[full(r.p),cuad(r.p.cuadrillaId)?.nombre||'',r.dias,r.inc.join(' · ')])]}}
   if(t==='reinc'){const fin=h2,ini=masD(fin,-(OIP.vent-1)),M=porDiaDe(await partesRango(ini,fin));
     if(!SNOV.length){try{const q=await db.collection('novedades').get();SNOV=q.docs.map(x=>({id:x.id,...x.data()}))}catch{}}
-    const gente=P.filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)&&activa(p)),S=sanciones(),MN=id=>smod().motivos.find(m=>m.id===id)?.nombre||id||'';
+    const gente=PI().filter(p=>p.cuadrillaId&&(!cu||p.cuadrillaId===cu)&&(!pe||p.id===pe)&&activa(p)),S=sanciones(),MN=id=>smod().motivos.find(m=>m.id===id)?.nombre||id||'';
     const KM={tarde:['Llegadas tarde','tarde'],fsa:['Faltas sin aviso','falta'],fca:['Faltas con aviso','falta'],retiro:['Retiros antes de hora','orden']},rows=[];
     for(const p of gente){const ev={tarde:[],fsa:[],fca:[],retiro:[]};
       for(let f=ini;f<=fin;f=masD(f,1)){const items=M[f+'_'+p.cuadrillaId],it=items?.[p.id]||{},e=estadoDe(p,f,items);if(e==='fsa'||e==='fca')ev[e].push(f);if(it.llegada||+it.tardeMin)ev.tarde.push(f);if(it.salida||+it.retiro)ev.retiro.push(f)}
