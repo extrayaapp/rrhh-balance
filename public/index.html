@@ -2443,13 +2443,17 @@ const SMOD_DEF={motivos:[
  {id:'orden',nombre:'No obedece órdenes / no quiere trabajar',texto:'El funcionario {nombre} ha incurrido en una falta disciplinaria al negarse a cumplir con las tareas indicadas por su supervisor el día {fecha_hecho}. Esta conducta constituye un incumplimiento de las obligaciones inherentes a su cargo y de las instrucciones impartidas por la empresa, afectando el normal desarrollo de las actividades laborales.'},
  {id:'sustancias',nombre:'Bajo efectos de sustancias',texto:'El día {fecha_hecho} se constató que {nombre}, C.I. {ci}, se presentó a su puesto de trabajo presentando factores característicos, desde el punto de vista visual y sensorial, compatibles con el consumo de sustancias.\nPor razones de seguridad, tanto propia como de sus compañeros de trabajo, se le comunicó al funcionario que no se le permitiría ingresar a desempeñar sus tareas en dicho estado, atendiendo a que las funciones que realiza requieren de plena atención, coordinación y capacidad de reacción, y que su desempeño en esas condiciones representa un riesgo real de accidente laboral.\nSe deja constancia de que dicha conducta constituye una falta grave al reglamento y a la normativa de seguridad e higiene laboral vigente, en tanto pone en riesgo la integridad física del propio trabajador y la de terceros.'},
  {id:'historial',nombre:'Historial reiterado de incumplimientos',texto:'En el día de la fecha, se deja constancia de que el funcionario {nombre} registra un historial reiterado de incumplimientos a sus obligaciones laborales, tanto de asistencia como de conducta durante la jornada de trabajo.\nEn relación a la asistencia, el funcionario ha sido observado y sancionado en varias oportunidades por inasistencias injustificadas.\nEn relación con la conducta laboral, se ha constatado en varias oportunidades al funcionario sin ejecutar la tarea asignada, habiendo sido advertido por tales motivos en reiteradas ocasiones.\nPese a las advertencias verbales y escritas realizadas en cada una de estas oportunidades, el funcionario ha reincidido sistemáticamente en las conductas señaladas.'},
+ {id:'retiro',nombre:'Retiro antes de hora sin autorización',cierrePropio:true,texto:'Se deja constancia de que el día {fecha_hecho}, a la hora {hora}, {nombre} se retiró de su puesto de trabajo antes de finalizar la jornada, sin solicitar ni contar con autorización de su supervisor{advertido}.\nEsta conducta constituye una falta al reglamento interno de la empresa, por lo cual se amonesta de forma escrita. Se advierte que esta es la última advertencia y que no existirán más advertencias. La próxima vez que incurra en una falta podrá aplicársele suspensión, las veces que sea necesario.\nSe adjunta la presente al legajo personal.'},
  {id:'otro',nombre:'Otro',texto:'{detalle}'}],
  cierres:{
   obs:'Esta conducta constituye una falta al reglamento interno de la empresa, por lo cual se deja constancia de la presente observación. Se advierte que la reiteración de este tipo de conductas podrá derivar en sanciones más severas, de acuerdo con lo dispuesto en el reglamento y normativa vigente.',
   verbal:'Se deja constancia de que en el día de la fecha se le realizó una observación verbal por este motivo. La reiteración de esta conducta podrá derivar en una observación escrita u otras sanciones, de acuerdo con el reglamento interno de la empresa.',
   ultima:'La situación registrada, sumada a los antecedentes referidos, constituye una falta al reglamento interno de la empresa. La presente constituye una última advertencia: la reiteración de conductas similares podrá derivar en sanciones más severas.\nSe adjunta la presente al legajo personal del trabajador.\nSin otro particular, saluda atentamente,',
   suspension:'Por lo expuesto, se dispone su suspensión por {dias} a partir del {desde}, debiendo reintegrarse el {reintegro}.'}};
-const smod=()=>{const m=AC?.sancModelos;return{motivos:m?.motivos?.length?m.motivos:SMOD_DEF.motivos,cierres:{...SMOD_DEF.cierres,...(m?.cierres||{})}}};
+const smod=()=>{const m=AC?.sancModelos;let mot=m?.motivos?.length?m.motivos:SMOD_DEF.motivos;
+  if(m?.motivos?.length){const con=new Set([...(m.conoce||['tarde','falta','parado','celular','respeto','orden','sustancias','historial','otro']),...mot.map(x=>x.id)]),nu=SMOD_DEF.motivos.filter(x=>!con.has(x.id));
+    if(nu.length){const i=mot.findIndex(x=>x.id==='otro');mot=i<0?[...mot,...nu]:[...mot.slice(0,i),...nu,...mot.slice(i)]}}
+  return{motivos:mot,cierres:{...SMOD_DEF.cierres,...(m?.cierres||{})}}};
 const NUMS=['cero','un','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiún','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve','treinta'];
 const diasTxt=n=>`${n} (${(NUMS[n]||String(n)).toUpperCase()}) ${n==1?'día':'días'}`;
 const fLarga=f=>f?pd(f).toLocaleDateString('es-UY',{day:'numeric',month:'long',year:'numeric'}):'—';
@@ -2459,7 +2463,7 @@ function faltasDe(pid){if(!pid)return[];const d0=masD(hoyI(),-45),L=[];
   for(const n of SNOV){if(n.personaId!==pid||n.fecha<d0)continue;
     if(['fca','fsa'].includes(n.estado))L.push({id:n.id,fecha:n.fecha,k:n.estado,txt:EL[n.estado]+(n.motivo?' · '+n.motivo:'')});
     if(n.llegada||+n.tardeMin)L.push({id:n.id+'#t',fecha:n.fecha,k:'tarde',txt:'Llegó tarde'+(n.llegada?' '+n.llegada:'')});
-    if(n.salida||+n.retiro)L.push({id:n.id+'#r',fecha:n.fecha,k:'retiro',txt:'Se retiró antes'+(n.salida?' '+n.salida:'')})}
+    if(n.salida||+n.retiro)L.push({id:n.id+'#r',fecha:n.fecha,k:'retiro',hora:n.salida||'',txt:'Se retiró antes'+(n.salida?' '+n.salida:'')})}
   return L.sort((a,b)=>b.fecha.localeCompare(a.fecha))}
 function origDe(pid,id){return faltasDe(pid).find(x=>x.id===id)}
 function dupsDe(v,p){const out=[],S=sanciones().filter(x=>x.personaId===p.id&&!(sEdit&&x.id===sEdit.id));
@@ -2470,9 +2474,10 @@ function dupsDe(v,p){const out=[],S=sanciones().filter(x=>x.personaId===p.id&&!(
 function finSusp(p,desde,n){let k=0,d=pd(desde),f=desde;for(let i=0;i<120&&k<n;i++){f=iso(d);if(trabaja(p,f)&&!feriado(f))k++;d.setDate(d.getDate()+1)}return f}
 function vuelveDe(p,h){let vu=masD(h,1);for(let i=0;i<30&&!(trabaja(p,vu)&&!feriado(vu));i++)vu=masD(vu,1);return vu}
 function armarTexto(v,p){const M=smod(),mo=M.motivos.find(m=>m.id===v.mot),n=parseInt(v.dias,10)||0,h=v.tipo==='suspension'&&n?finSusp(p,v.desde||v.fecha,n):null;
-  const r=t=>String(t||'').replace(/\{nombre\}/g,full(p)).replace(/\{ci\}/g,p.ci||'—').replace(/\{fecha_hecho\}/g,fLarga(v.fecha)).replace(/\{detalle\}/g,v.det||'').replace(/\{dias\}/g,n?diasTxt(n):'—')
+  const adv=sanciones().some(x=>x.personaId===p.id&&x.tipo==='verbal'&&x.fecha<=(v.fecha||hoyI())&&!(sEdit&&x.id===sEdit.id))?', situación que ya ha sido advertida de manera verbal':'';
+  const r=t=>String(t||'').replace(/\{hora\}/g,v.hora||'____').replace(/\{advertido\}/g,adv).replace(/\{nombre\}/g,full(p)).replace(/\{ci\}/g,p.ci||'—').replace(/\{fecha_hecho\}/g,fLarga(v.fecha)).replace(/\{detalle\}/g,v.det||'').replace(/\{dias\}/g,n?diasTxt(n):'—')
     .replace(/\{desde\}/g,fLarga(v.desde||v.fecha)).replace(/\{reintegro\}/g,h?fLarga(vuelveDe(p,h)):'—');
-  return [r(mo?.texto),r(M.cierres[v.tipo])].filter(x=>x.trim()).join('\n')}
+  return [r(mo?.texto),mo?.cierrePropio&&v.tipo!=='suspension'?'':r(M.cierres[v.tipo])].filter(x=>x.trim()).join('\n')}
 async function rSan(recargar){if(!$('#s-sanciones')?.classList.contains('on')||!G)return;
   if(recargar||!SNOV.length){try{const s=await db.collection('novedades').get();SNOV=s.docs.map(d=>({id:d.id,...d.data()}))}catch{SNOV=[]}}
   const y0=today().getFullYear(),keep=(sel,html)=>{const v=sel.value;sel.innerHTML=html;if(v)sel.value=v};
@@ -2491,6 +2496,7 @@ function rSForm(){const box=$('#sform');if(!puede('cargar_sanciones')){box.inner
    <label>Motivo${ii('smot')}<select name="mot">${opt(M.motivos.map(m=>[m.id,m.nombre]),v.mot||'','Elegir…')}</select></label>
    <label>Por la falta del…${ii('sorig')}<select name="orig">${opt(faltasDe(v.pid).map(x=>[x.id,`${fd(x.fecha)} · ${x.txt}`]),v.orig||'','Ninguna en particular')}</select></label>
    <label>Fecha del hecho<input type="date" name="fecha" value="${esc(v.fecha||'')}"></label>
+   ${/\{hora\}/.test(M.motivos.find(m=>m.id===v.mot)?.texto||'')?`<label>Hora en que se retiró<input type="time" name="hora" value="${esc(v.hora||'')}"></label>`:''}
    ${sus?`<label>Suspendido desde<input type="date" name="desde" value="${esc(v.desde||v.fecha||'')}"></label><label>Días de suspensión<input name="dias" inputmode="numeric" value="${esc(v.dias||'')}" placeholder="ej. 2"></label>`:''}
    <label style="grid-column:1/-1">Detalle (para el registro${v.mot==='otro'?' y la nota':''})<input name="det" value="${esc(v.det||'')}" placeholder="Qué pasó, testigos…"></label>
    <label style="grid-column:1/-1">Texto de la nota${ii('stexto')} <span class="muted small">(se arma con el modelo; lo podés cambiar acá)</span><textarea name="txt" rows="9" style="font-size:14.5px;line-height:1.5">${esc(v.txt||'')}</textarea></label></form>
@@ -2498,7 +2504,7 @@ function rSForm(){const box=$('#sform');if(!puede('cargar_sanciones')){box.inner
    <div class="bar" style="margin-top:10px"><button type="button" class="btn p" id="ssave">${sEdit?'Guardar cambios':'Registrar sanción'}</button>${sEdit?'<button type="button" class="btn" id="scancel">Cancelar</button>':''}<button type="button" class="btn" id="sprev">Ver PDF sin registrar</button><button type="button" class="lnk" id="srearm">Volver al texto del modelo</button>
     <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="spdf"${v.tipo==='verbal'?'':' checked'}> Descargar la nota en PDF al registrar</label></div>`;
   sCalc()}
-function sLeer(){const f=$('#sfm');if(!f)return sanF;const g=n=>f.elements[n]?.value??'';sanF={orig:g('orig'),pid:g('pid'),tipo:g('tipo')||'obs',fecha:g('fecha'),desde:g('desde')||sanF.desde||'',dias:g('dias').trim(),mot:g('mot'),det:g('det').trim(),txt:g('txt')};return sanF}
+function sLeer(){const f=$('#sfm');if(!f)return sanF;const g=n=>f.elements[n]?.value??'';sanF={orig:g('orig'),pid:g('pid'),tipo:g('tipo')||'obs',fecha:g('fecha'),desde:g('desde')||sanF.desde||'',dias:g('dias').trim(),mot:g('mot'),hora:g('hora')||(f.elements.hora?'':sanF.hora||''),det:g('det').trim(),txt:g('txt')};return sanF}
 function sCalc(regen){const box=$('#scalc');if(!box)return;const v=sLeer(),p=per(v.pid);
   if(p&&v.mot&&(regen||!sTxtMano)){const t=armarTexto(v,p);$('#sfm [name=txt]').value=t;sanF.txt=t}
   if(!p){box.innerHTML='Elegí la persona.';return}
@@ -2512,11 +2518,11 @@ function sCalc(regen){const box=$('#scalc');if(!box)return;const v=sLeer(),p=per
   box.innerHTML=h}
 $('#sform').addEventListener('input',e=>{if(!e.target.closest('#sfm'))return;const n=e.target.name;sDupOk=false;
   if(n==='pid'){sLeer();sanF.orig='';rSForm();return}
-  if(n==='orig'){const o=origDe($('#sfm [name=pid]').value,e.target.value);if(o){$('#sfm [name=fecha]').value=o.fecha;const mm=$('#sfm [name=mot]');if(!mm.value){const sug={fca:'falta',fsa:'falta',tarde:'tarde',retiro:'orden'}[o.k];if(smod().motivos.some(m=>m.id===sug))mm.value=sug}}}
+  if(n==='orig'){const o=origDe($('#sfm [name=pid]').value,e.target.value);if(o){$('#sfm [name=fecha]').value=o.fecha;const mm=$('#sfm [name=mot]');if(!mm.value){const sug={fca:'falta',fsa:'falta',tarde:'tarde',retiro:smod().motivos.some(m=>m.id==='retiro')?'retiro':'orden'}[o.k];if(smod().motivos.some(m=>m.id===sug))mm.value=sug}if(o.hora)sanF.hora=o.hora;sLeer();sanF.hora=sanF.hora||o.hora||'';rSForm();return}}
   if(n==='txt'){sTxtMano=true;sanF.txt=e.target.value;return}
   if(n==='tipo'&&$('#spdf'))$('#spdf').checked=e.target.value!=='verbal';
   if(n==='tipo'){sLeer();rSForm();return}
-  if(n==='mot'&&sTxtMano&&sanF.mot!==e.target.value)sTxtMano=false;sCalc()});
+  if(n==='mot'&&sTxtMano&&sanF.mot!==e.target.value)sTxtMano=false;if(n==='mot'&&!!$('#sfm [name=hora]')!==/\{hora\}/.test(smod().motivos.find(m=>m.id===e.target.value)?.texto||'')){sLeer();rSForm();return}sCalc()});
 async function sGuardar(v,p,pdf){const n=parseInt(v.dias,10),det=v.det||smod().motivos.find(m=>m.id===v.mot)?.nombre||'',ed=sEdit,base={area:p.area,por:ed?.por||me.id,porNombre:ed?.porNombre||me.nombre||'',creado:ed?.creado||new Date().toISOString(),sancionMotivo:v.mot,sancionTipo:v.tipo,sancionTexto:v.txt,sancionFechaNota:ed?.fechaNota||hoyI(),...(ed?{editado:new Date().toISOString(),editadoPor:me.nombre||''}:{})};
   if(ed)await sBorrar(ed.t,ed.id);
   const og=v.orig?origDe(p.id,v.orig):null;if(og)base.sancionOrigen={id:og.id,fecha:og.fecha,tipo:og.k};
@@ -2566,13 +2572,13 @@ async function sBorrar(t,id){{if(t!=='suspension'){const n=SNOV.find(x=>x.id===i
 /* modelos de texto del área */
 function rSMod(){const box=$('#smod');if(!box)return;const ok=puede('editar_personal')&&AREA!=='*';box.hidden=!ok;if(!ok)return;const M=smod();
   box.innerHTML=`<div class="bar" style="margin:0;align-items:center"><h3 style="margin:0;flex:1">Modelos de texto${AREADOC?' · '+esc(AREADOC.nombre):''}</h3><button type="button" class="btn sm" id="smtog">${smodEd?'Cerrar':'Ver y cambiar'}</button></div>
-   <p class="small muted" style="margin:6px 0 0">Cada motivo tiene su texto y cada tipo su párrafo final. Variables: {nombre} {ci} {fecha_hecho} {detalle}; en suspensión {dias} {desde} {reintegro}.</p>
+   <p class="small muted" style="margin:6px 0 0">Cada motivo tiene su texto y cada tipo su párrafo final. Variables: {nombre} {ci} {fecha_hecho} {hora} {detalle} {advertido}; en suspensión {dias} {desde} {reintegro}.</p>
    ${smodEd?`<form id="smf"><h4 style="margin:14px 0 6px">Motivos</h4>${M.motivos.map((m,i)=>`<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="bar" style="margin:0 0 6px"><input name="mn${i}" value="${esc(m.nombre)}" style="flex:1;font-weight:700"><input type="hidden" name="mi${i}" value="${esc(m.id)}"><button type="button" class="btn sm d" data-smdel="${i}">Quitar</button></div><textarea name="mt${i}" rows="4" style="width:100%;font-size:14px">${esc(m.texto)}</textarea></div>`).join('')}
      <button type="button" class="btn sm" id="smadd">+ Agregar motivo</button>
      <h4 style="margin:16px 0 6px">Párrafo final según el tipo</h4>${STIPOS.map(([k,t])=>`<label style="display:block;margin-bottom:8px"><span class="small"><b>${t}</b></span><textarea name="c_${k}" rows="3" style="width:100%;font-size:14px">${esc(M.cierres[k]||'')}</textarea></label>`).join('')}
      <div class="bar" style="margin-top:10px"><button type="submit" class="btn p">Guardar modelos</button><button type="button" class="btn" id="smfab">Volver a los modelos originales</button></div></form>`:''}`}
-function smLeer(){const f=$('#smf'),mot=[];for(let i=0;f.elements['mi'+i];i++){const nom=f.elements['mn'+i].value.trim();if(nom)mot.push({id:f.elements['mi'+i].value,nombre:nom,texto:f.elements['mt'+i].value})}
-  const cierres={};for(const[k]of STIPOS)cierres[k]=f.elements['c_'+k].value;return{motivos:mot,cierres}}
+function smLeer(){const f=$('#smf'),mot=[],ant=smod().motivos;for(let i=0;f.elements['mi'+i];i++){const nom=f.elements['mn'+i].value.trim(),id=f.elements['mi'+i].value;if(nom)mot.push({...(ant.find(x=>x.id===id)||{}),id,nombre:nom,texto:f.elements['mt'+i].value})}
+  const cierres={};for(const[k]of STIPOS)cierres[k]=f.elements['c_'+k].value;return{motivos:mot,cierres,conoce:SMOD_DEF.motivos.map(x=>x.id)}}
 $('#smod').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='smtog'){smodEd=!smodEd;rSMod();return}
   if(b.id==='smadd'){const m=smLeer();m.motivos.push({id:'m'+Date.now().toString(36),nombre:'Nuevo motivo',texto:'El funcionario {nombre} …'});AC={...AC,sancModelos:m};rSMod();return}
