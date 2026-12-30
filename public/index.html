@@ -1425,8 +1425,13 @@ let dl=null, ultInf=null;
 const COLS=[['dias','Días trab.'],['lluvia','Lluvia'],['fca','FCA'],['fsa','FSA'],['bps','Cert. BPS'],['bse','Cert. BSE'],['susp','Susp.'],['lic','Lic.'],['tarde','Llegadas tarde'],['retiro','Salidas antes'],
   ...HK.map(([k,t])=>['h.'+k,t+' (h)']),['dif','Diferencial (h)'],['supl','Suplencias'],['obs','Observ.'],['cumple','Cumpleaños'],['sv','Obs. verbal'],['so','Obs. escrita'],['su','Últ. advertencia'],['presTxt','Presentismo'],['nominal','Jornales y horas $'],['presCob','Presentismo $'],['sueldo','Sueldo total $'],['ahorro','Ahorro $']];
 const val=(r,k)=>k==='presTxt'?(r.presEf==='pierde'?'Pierde':'Mantiene'):k.startsWith('h.')?(r.h[k.slice(2)]||0):k==='presCob'?(r.presEf==='pierde'?0:r.pres||0):k==='sueldo'?r.nominal+(r.presEf==='pierde'?0:r.pres||0):r[k];
-function infInit(){if($('#idesde').value)return;const{desde,hasta}=rango(perDe(iso(today())));$('#idesde').value=desde;$('#ihasta').value=hasta;rIPeriodos();
-  const m=new Date();$('#imes').value=`${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}`}
+/* si cambian los días del período en Configuración, Informes y Balance toman el período nuevo sin recargar (pedido de Ro, 30-12) */
+let infPerSig='';
+function infInit(){const sig=pIni()+'-'+pFin(),cambio=!!infPerSig&&sig!==infPerSig;
+  if($('#idesde').value&&!cambio)return;
+  if(!$('#idesde').value){const{desde,hasta}=rango(perDe(iso(today())));$('#idesde').value=desde;$('#ihasta').value=hasta;const m=new Date();$('#imes').value=`${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}`}
+  else{const id=$('#iperiodo')?.value;if(id){const r=rango(id);$('#idesde').value=r.desde;$('#ihasta').value=r.hasta}}
+  infPerSig=sig;rIPeriodos();if(cambio){try{subBalance()}catch{}}}
 function infFiltros(){const keep=(s,h)=>{const v=s.value;s.innerHTML=h;s.value=v};
   keep($('#icu'),'<option value="">Todas las cuadrillas</option>'+C.map(c=>`<option value="${esc(c.id)}">Cuadrilla ${esc(c.nombre)}</option>`).join(''));
   keep($('#ipe'),'<option value="">Todas las personas</option>'+P.filter(p=>activa(p)&&enInf(p)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>`<option value="${esc(p.id)}">${esc(full(p))}</option>`).join(''));
