@@ -1956,7 +1956,7 @@ function rQExtra(){const t=$('#qt').value;let h='';{const sa=t==='sancion';$('#q
   if(t==='fca')h='<label>Días de aviso'+ii('aviso')+'<input id="qv" inputmode="numeric" placeholder="0"></label>';
   else if(t==='tarde')h='<label>Hora de llegada<input type="time" id="qv" required value="08:00"></label>';
   else if(t==='retiro')h='<label>Hora de salida<input type="time" id="qv" required value="14:00"></label>';
-  else if(t==='extra')h=`<label id="qentl" hidden>Hora de entrada<input type="time" id="qent"></label><label>Hora de salida<input type="time" id="qsal" required></label><label>Horas extra<input id="qv" inputmode="decimal" required placeholder="se calculan solas"><small class="muted" id="qcalc" style="display:block;font-weight:400"></small></label>`;
+  else if(t==='extra')h=`<label id="qentl">Hora de entrada<input type="time" id="qent" required></label><label>Hora de salida<input type="time" id="qsal" required></label><label>Horas extra<input id="qv" inputmode="decimal" required placeholder="se calculan solas"><small class="muted" id="qcalc" style="display:block;font-weight:400"></small></label>`;
   else if(HORAS_Q.includes(t))h='<label>Horas<input id="qv" inputmode="decimal" required placeholder="ej. 2"></label>'+(t==='difHoras'?`<label>Categoría que cubre<select id="qv2" required>${opt(catsJ(),'','Elegir…')}</select></label>`:'');
   else if(t==='cubre')h=`<label>Cubre a<select id="qv" required>${opt(otrosQ($('#qp').value),'','Elegir…')}</select></label>`;
   else if(RANGO.includes(t))h=`<label>${t==='suspension'||t==='licencia'?'Hasta (incluido)':'Hasta (si se sabe)'}<input type="date" id="qv"${t==='suspension'?' required':''}></label>`;
@@ -2045,16 +2045,33 @@ function avisoCerrado(f){if(cierresAll[perDe(f)]?.estado==='cerrado')toast('Ojo:
    redondeado a la media hora para abajo; domingo, feriado o día que no le toca: de entrada a salida menos el descanso */
 const jornadaDe=f=>{const j=G?.jornada||{},w=pd(f).getDay();return(w===0||w===6?j.fds:j.lv)||{}};
 const media=h=>Math.max(0,Math.floor(h*2+1e-9)/2);
-function extraDe(p,f,entrada,salida){const j=jornadaDe(f),libre=pd(f).getDay()===0||feriado(f)||(p&&!trabaja(p,f));
-  if(!salida)return{libre,h:null,txt:''};
-  if(libre){if(!entrada)return{libre,h:null,txt:'Ese día no le toca trabajar: poné también la hora de entrada.'};
-    let d=hd(entrada,salida);if(d<0)d+=24;const h=media(d-(+j.descanso||0));return{libre,h,txt:`De ${entrada} a ${salida}${+j.descanso?' menos '+fmt(+j.descanso,1)+' h de descanso':''}: ${fmt(h,1)} h`}}
-  if(!j.fin)return{libre,h:null,txt:'Falta la hora de salida de la jornada en Configuración › Jornada.'};
-  let d=hd(j.fin,salida);if(d<-12)d+=24;const h=media(d);return{libre,h,txt:d<=0?`Salió antes o a la hora de salida (${j.fin}): no hay extra.`:`La jornada termina a las ${j.fin}: ${fmt(h,1)} h${h<d?' (redondeado a la media hora)':''}`}}
+/* (30-12, pedido de Ro) se pide entrada y salida; extra = antes del comienzo + después del final de la jornada.
+   Nocturnas (Ley 19.313): franja de Configuración (22 a 6); solo si trabaja más del mínimo de horas seguidas en la franja,
+   y entonces cuenta todo el tiempo dentro de la franja: la parte en jornada va como nocturna y la parte extra como extra nocturna */
+const minDe=h=>{if(!h)return null;const[a,b]=String(h).split(':').map(Number);return a*60+(b||0)};
+function nocheMin(a,b){const nc=G?.nocturnidad||{},d=minDe(nc.desde||'22:00'),h=minDe(nc.hasta||'06:00');let m=0;
+  for(let k=-1;k<=1;k++){const s0=d+k*1440,e0=(h<=d?h+1440:h)+k*1440;m+=Math.max(0,Math.min(b,e0)-Math.max(a,s0))}return m}
+function extraDe(p,f,entrada,salida){const j=jornadaDe(f),libre=pd(f).getDay()===0||feriado(f)||(p&&!trabaja(p,f)),nc=G?.nocturnidad||{},minN=(+nc.minHoras||5)*60;
+  const r0={libre,h:null,txt:'',noc:0,exNoc:0};
+  if(!salida||!entrada)return{...r0,txt:salida&&!entrada?'Poné también la hora de entrada.':''};
+  let a=minDe(entrada),b=minDe(salida);if(b<=a)b+=1440;
+  const totNoc=nocheMin(a,b),hayNoc=totNoc>minN,r2=x=>Math.round(x/60*100)/100;
+  if(libre){const desc=(+j.descanso||0)*60,tot=Math.max(0,b-a-desc),exN=hayNoc?Math.min(totNoc,tot):0,h=media((tot-exN)/60);
+    return{libre,h,noc:0,exNoc:r2(exN),txt:`De ${entrada} a ${salida}${desc?' menos '+fmt(+j.descanso,1)+' h de descanso':''}: ${fmt(h,1)} h extra`+(exN?` y ${fmt(r2(exN),2)} h extra nocturnas`:'')}}
+  if(!j.fin)return{...r0,txt:'Falta la hora de salida de la jornada en Configuración › Jornada.'};
+  let jf=minDe(j.fin),ji=j.inicio?minDe(j.inicio):null;if(ji!=null&&jf<=ji)jf+=1440;if(a>=jf+720){a-=1440;b-=1440}if(ji==null)ji=Math.min(a,jf)
+  const antes=[a,Math.min(b,ji)],despues=[Math.max(a,jf),b],dentro=[Math.max(a,ji),Math.min(b,jf)],len=x=>Math.max(0,x[1]-x[0]);
+  const exMin=len(antes)+len(despues),exN=hayNoc?(len(antes)?nocheMin(antes[0],antes[1]):0)+(len(despues)?nocheMin(despues[0],despues[1]):0):0,noc=hayNoc&&len(dentro)>0?nocheMin(...dentro):0;
+  const h=media((exMin-exN)/60);const partes=[];if(len(antes))partes.push(`entró ${fmt(len(antes)/60,1)} h antes de las ${j.inicio}`);if(len(despues))partes.push(`salió ${fmt(len(despues)/60,1)} h después de las ${j.fin}`);
+  let txt=exMin?`Jornada ${j.inicio?'de '+j.inicio+' ':''}a ${j.fin}: ${partes.join(' y ')}. ${fmt(h,1)} h extra${h*60<exMin-exN?' (redondeado a la media hora)':''}`:`Trabajó dentro de la jornada (${j.inicio?j.inicio+' a ':'hasta las '}${j.fin}): no hay extra.`;
+  if(exN)txt+=` y ${fmt(r2(exN),2)} h extra nocturnas`;if(noc)txt+=`. Además ${fmt(r2(noc),2)} h nocturnas dentro de la jornada`;
+  if(totNoc&&!hayNoc)txt+=`. Trabajó ${fmt(totNoc/60,1)} h en la franja nocturna: no llega a más de ${fmt(minN/60,0)} h seguidas, no se paga nocturnidad`;
+  return{libre,h,noc:r2(noc),exNoc:r2(exN),txt:txt.endsWith('.')?txt:txt+'.'}}
 let qExtraMano=false;
 function qExtraCalc(){const t=$('#qt').value;if(t!=='extra'||!$('#qsal'))return;const p=per($('#qp').value),f=$('#qf').value,r=extraDe(p,f,$('#qent').value,$('#qsal').value);
-  $('#qentl').hidden=!r.libre;$('#qent').required=r.libre;$('#qcalc').textContent=r.txt;if(!qExtraMano)$('#qv').value=r.h==null?'':String(r.h)}
-$('#qx').addEventListener('change',e=>{if(e.target.id==='qsal'||e.target.id==='qent')qExtraCalc()});
+  $('#qcalc').textContent=r.txt;qNoc={noc:r.noc||0,exNoc:r.exNoc||0};if(!qExtraMano)$('#qv').value=r.h==null?'':String(r.h)}
+let qNoc={noc:0,exNoc:0};
+$('#qx').addEventListener('change',e=>{if(['qsal','qent','qf','qp'].includes(e.target.id))qExtraCalc()});
 $('#qx').addEventListener('input',e=>{if(e.target.id==='qv'){qExtraMano=$('#qv').value!=='';return}if(e.target.id==='qsal'||e.target.id==='qent')qExtraCalc()});
 $('#qt').addEventListener('change',()=>{qExtraMano=false});
 $('#qt').addEventListener('change',rQExtra);
@@ -2076,7 +2093,7 @@ $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!pued
       if(['fca','fsa','cumple',...RANGO].includes(t)){c.estado=t;if(m)c.motivo=m;if(t==='fca'&&qv!=='')c.aviso=num(qv);if(RANGO.includes(t)&&qv)c.hasta=qv}
       else if(t==='tarde'){c.llegada=qv;if(m)c.motivo=m}
       else if(t==='retiro'){c.salida=qv;if(m)c.motivo=m}
-      else if(HORAS_Q.includes(t)){c[t]=num(qv);if(t==='extra'){const sa=$('#qsal')?.value,en=$('#qent')?.value;if(!(c.extra>0)){b.disabled=false;return toast('Las horas extra dan 0: revisá la hora de salida')}if(sa)c.extraSalida=sa;if(en&&!$('#qentl').hidden)c.extraEntrada=en}if(t==='difHoras')c.difCat=qv2;if(m)c.nota=m}
+      else if(HORAS_Q.includes(t)){c[t]=num(qv);if(t==='extra'){const sa=$('#qsal')?.value,en=$('#qent')?.value;qExtraCalc();if(!(c.extra>0)&&!(qNoc.noc>0)&&!(qNoc.exNoc>0)){b.disabled=false;return toast('Las horas extra dan 0: revisá la entrada y la salida')}if(sa)c.extraSalida=sa;if(en)c.extraEntrada=en;c.nocturna=qNoc.noc||null;c.extraNocturna=qNoc.exNoc||null}if(t==='difHoras')c.difCat=qv2;if(m)c.nota=m}
       else if(t==='cubre'){c.cubre=qv;if(m)c.nota=m}
       else if(t==='obs')c.obs=m;else if(t==='nota')c.nota=m;
       if(nn)c.nota=[c.nota,nn].filter(Boolean).join(' · ');
