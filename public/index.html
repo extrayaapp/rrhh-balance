@@ -1016,7 +1016,8 @@ function rCfg(){
   <fieldset><legend>Jornada</legend><div class="f">
    <label>Lun a vie: entrada<input type="time" name="lvi" value="${esc(j.lv?.inicio)}"></label><label>Lun a vie: salida<input type="time" name="lvf" value="${esc(j.lv?.fin)}"></label>${F('Lun a vie: descanso (h)','lvd',j.lv?.descanso)}
    <label>Fin de semana: entrada<input type="time" name="fdi" value="${esc(j.fds?.inicio)}"></label><label>Fin de semana: salida<input type="time" name="fdf" value="${esc(j.fds?.fin)}"></label>${F('Fin de semana: descanso (h)','fdd',j.fds?.descanso)}
-   ${F('Horas por jornal','horasJornal',j.horasJornal)}</div>
+   ${F('Horas por jornal','horasJornal',j.horasJornal)}
+   <label style="grid-column:1/-1">Días con horario especial (uno por línea: fecha, entrada y salida). Sin año vale todos los años. Ej.: <i>31/12 07:00 13:00</i><textarea name="jesp" rows="3" placeholder="24/12 07:00 13:00&#10;31/12 07:00 13:00">${esc((j.esp||[]).map(x=>`${x.d} ${x.inicio} ${x.fin}`).join('\n'))}</textarea></label></div>
    <div class="calc" id="hcalc"></div></fieldset>
   <fieldset><legend>Multiplicadores sobre el valor hora</legend><div class="f">
    ${F('Hora extra','m_extra',m.extra)}${F('Hora extra especial','m_extraEspecial',m.extraEspecial)}${F('Hora nocturna','m_nocturna',m.nocturna)}${F('Hora extra nocturna','m_extraNocturna',m.extraNocturna)}${F('Hora especial (empresa)','m_especial',m.especial)}${F('Feriado trabajado','m_feriadoTrabajado',m.feriadoTrabajado)}
@@ -1063,7 +1064,7 @@ function readCats(){const f=$('#cfg');return L.categorias.map((c,i)=>{const m=f.
 $('#cfg').addEventListener('submit',async e=>{
   e.preventDefault();if(!db||!isSuper())return;const f=e.target,v=n=>f.elements[n].value,n_=n=>num(v(n));
   const g={...G0,factorCargas:n_('factorCargas'),rolesCompartidos:v('rolesCompartidos').split('\n').map(x=>x.trim()).filter(Boolean),rolesFueraInformes:v('rolesFueraInformes').split('\n').map(x=>x.trim()).filter(Boolean),ingresoConIva:n_('ingresoConIva'),iva:n_('iva'),ingresoVigencia:v('ingresoVigencia'),periodoInicio:n_('periodoInicio'),periodoFin:n_('periodoFin'),
-   jornada:{lv:{inicio:v('lvi'),fin:v('lvf'),descanso:n_('lvd')},fds:{inicio:v('fdi'),fin:v('fdf'),descanso:n_('fdd')},horasJornal:n_('horasJornal')},
+   jornada:{lv:{inicio:v('lvi'),fin:v('lvf'),descanso:n_('lvd')},fds:{inicio:v('fdi'),fin:v('fdf'),descanso:n_('fdd')},horasJornal:n_('horasJornal'),esp:leerJesp(v('jesp'))},
    mult:Object.fromEntries(['extra','extraEspecial','nocturna','extraNocturna','especial','feriadoTrabajado'].map(k=>[k,n_('m_'+k)])),
    nocturnidad:{desde:v('nd'),hasta:v('nh'),minHoras:n_('nmin')},
    patronal:Object.fromEntries(['jubilatorio','fonasa','frl','fgcl','bse','bonificacion'].map(k=>[k,n_('pa_'+k)])),
@@ -2048,7 +2049,11 @@ async function cumpleRecientes(){const hoy=hoyI();
 function avisoCerrado(f){if(cierresAll[perDe(f)]?.estado==='cerrado')toast('Ojo: esa fecha es de un período ya cerrado. El cierre queda desactualizado.')}
 /* horas extra desde la hora de salida (regla de Ro, 22-12): salida menos fin de la jornada del día,
    redondeado a la media hora para abajo; domingo, feriado o día que no le toca: de entrada a salida menos el descanso */
-const jornadaDe=f=>{const j=G?.jornada||{},w=pd(f).getDay();return(w===0||w===6?j.fds:j.lv)||{}};
+/* días con horario especial (pedido de Ro, 31-12): "31/12 07:00 13:00", con año o sin año */
+function leerJesp(t){return String(t||'').split('\n').map(l=>l.trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})$/)).filter(Boolean)
+  .map(m=>({d:`${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}${m[3]?'/'+m[3]:''}`,inicio:m[4].padStart(5,'0'),fin:m[5].padStart(5,'0')}))}
+function jEsp(f){const L=G?.jornada?.esp||[],[y,mo,d]=String(f).split('-'),k=`${d}/${mo}`;return L.find(x=>x.d===k+'/'+y)||L.find(x=>x.d===k)||null}
+const jornadaDe=f=>{const j=G?.jornada||{},w=pd(f).getDay(),e=jEsp(f);if(e)return{inicio:e.inicio,fin:e.fin,descanso:0,especial:true};return(w===0||w===6?j.fds:j.lv)||{}};
 const media=h=>Math.max(0,Math.floor(h*2+1e-9)/2);
 /* (30-12, pedido de Ro) se pide entrada y salida; extra = antes del comienzo + después del final de la jornada.
    Nocturnas (Ley 19.313): franja de Configuración (22 a 6); solo si trabaja más del mínimo de horas seguidas en la franja,
@@ -2068,7 +2073,7 @@ function extraDe(p,f,entrada,salida){const j=jornadaDe(f),libre=pd(f).getDay()==
   const antes=[a,Math.min(b,ji)],despues=[Math.max(a,jf),b],dentro=[Math.max(a,ji),Math.min(b,jf)],len=x=>Math.max(0,x[1]-x[0]);
   const exMin=len(antes)+len(despues),exN=hayNoc?(len(antes)?nocheMin(antes[0],antes[1]):0)+(len(despues)?nocheMin(despues[0],despues[1]):0):0,noc=hayNoc&&len(dentro)>0?nocheMin(...dentro):0;
   const h=media((exMin-exN)/60);const partes=[];if(len(antes))partes.push(`entró ${fmt(len(antes)/60,1)} h antes de las ${j.inicio}`);if(len(despues))partes.push(`salió ${fmt(len(despues)/60,1)} h después de las ${j.fin}`);
-  let txt=exMin?`Jornada ${j.inicio?'de '+j.inicio+' ':''}a ${j.fin}: ${partes.join(' y ')}. ${fmt(h,1)} h extra${h*60<exMin-exN?' (redondeado a la media hora)':''}`:`Trabajó dentro de la jornada (${j.inicio?j.inicio+' a ':'hasta las '}${j.fin}): no hay extra.`;
+  let txt=exMin?`Jornada${j.especial?' especial de este día':''} ${j.inicio?'de '+j.inicio+' ':''}a ${j.fin}: ${partes.join(' y ')}. ${fmt(h,1)} h extra${h*60<exMin-exN?' (redondeado a la media hora)':''}`:`Trabajó dentro de la jornada (${j.inicio?j.inicio+' a ':'hasta las '}${j.fin}): no hay extra.`;
   if(exN)txt+=` y ${fmt(r2(exN),2)} h extra nocturnas`;if(noc)txt+=`. Además ${fmt(r2(noc),2)} h nocturnas dentro de la jornada`;
   if(totNoc&&!hayNoc)txt+=`. Trabajó ${fmt(totNoc/60,1)} h en la franja nocturna: no llega a más de ${fmt(minN/60,0)} h seguidas, no se paga nocturnidad`;
   return{libre,h,noc:r2(noc),exNoc:r2(exN),txt:txt.endsWith('.')?txt:txt+'.'}}
