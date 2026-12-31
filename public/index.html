@@ -366,7 +366,8 @@ body.nocost .costo{display:none!important}
       <h3><span id="iqt">Carga rápida de novedades</span><span class="ii" role="button" tabindex="0" data-ii="carga" aria-label="Más información">i</span></h3>
       <form id="qform" class="f" autocomplete="off">
         <label>Fecha<input type="date" id="qf"></label>
-        <label id="qpl">Persona<select id="qp" required></select></label>
+        <label id="qpl"><span style="display:flex;justify-content:space-between;gap:8px">Persona<button type="button" class="lnk" id="qmtog" style="font-size:12.5px">Varias personas</button></span><select id="qp" required></select></label>
+        <div id="qmbox" hidden style="grid-column:1/-1;max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px"></div>
         <label>Novedad<select id="qt"></select></label>
         <span id="qx" style="display:contents"></span>
         <label id="qml">Motivo<input id="qm"></label>
@@ -1968,11 +1969,31 @@ function rQExtra(){const t=$('#qt').value;let h='';{const sa=t==='sancion';$('#q
   else if(RANGO.includes(t))h=`<label>${t==='suspension'||t==='licencia'?'Hasta (incluido)':'Hasta (si se sabe)'}<input type="date" id="qv"${t==='suspension'?' required':''}></label>`;
   $('#qx').innerHTML=h;if(t==='extra')qExtraCalc();$('#qml').firstChild.textContent=t==='obs'?'Observación':t==='nota'?'Nota':'Motivo';$('#qnl').hidden=t==='nota';$('#qm').required=t==='obs'||t==='nota';
   const lluvia=t==='lluvia';$('#qpl').firstChild.textContent=lluvia?'Cuadrilla':'Persona';
-  if(lluvia!==($('#qp').dataset.m==='cu'))rQPersonas()}
+  if(lluvia!==($('#qp').dataset.m==='cu'))rQPersonas();else rQMulti()}
+/* carga a varias personas (pedido de Ro, 31-12): casillas por persona, de una o varias cuadrillas o sin cuadrilla; misma novedad para todas */
+let qMulti=false,qMSel=new Set(),qMConf='';
+const Q_SIN_MULTI=['lluvia','cubre','sancion'];
+function qMGente(f){const cus=C.filter(c=>cargaTodas()||c.id===me.cuadrillaId),G_=cus.map(c=>[cuNom(c),c.id,P.filter(p=>p.cuadrillaId===c.id&&enPlantel(p,f))]);
+  if(cargaTodas())G_.push(['Sin cuadrilla','',P.filter(p=>!p.cuadrillaId&&enPlantel(p,f)&&activa(p,f))]);
+  return G_.map(([n,id,L])=>[n,id,L.sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||''))]).filter(g=>g[2].length)}
+function rQMulti(){const box=$('#qmbox'),t=$('#qt').value,puedeM=!Q_SIN_MULTI.includes(t);if(!puedeM&&qMulti)qMulti=false;
+  $('#qmtog').hidden=!puedeM;$('#qmtog').textContent=qMulti?'Una persona':'Varias personas';$('#qp').hidden=qMulti;$('#qp').required=!qMulti;box.hidden=!qMulti;qMConf='';
+  if(!qMulti)return;const f=$('#qf').value,GR=qMGente(f),ids=new Set(GR.flatMap(g=>g[2].map(p=>p.id)));for(const id of[...qMSel])if(!ids.has(id))qMSel.delete(id);
+  box.innerHTML=`<div class="small muted" style="margin-bottom:6px"><b id="qmcount">${qMSel.size}</b> marcadas</div>`+GR.map(([n,id,L])=>`<div style="margin-bottom:8px"><label class="chk" style="font-weight:700"><input type="checkbox" data-qmcu="${esc(id||'_sin')}"${L.every(p=>qMSel.has(p.id))?' checked':''}> ${esc(n)} <span class="small muted">· marcar toda la cuadrilla</span></label>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px;padding-left:22px">${L.map(p=>`<label class="chk" style="font-weight:400"><input type="checkbox" data-qmp="${esc(p.id)}" data-qmg="${esc(id||'_sin')}"${qMSel.has(p.id)?' checked':''}> ${esc((p.apellidos||'')+', '+(p.nombre||''))}</label>`).join('')}</div></div>`).join('')}
+$('#qmtog').addEventListener('click',()=>{qMulti=!qMulti;if(qMulti){const v=$('#qp').value;if(v&&!v.startsWith('cu:'))qMSel.add(v)}rQMulti();qExtraCalc()});
+$('#qmbox').addEventListener('change',e=>{const c=e.target;qMConf='';$('#qadd').textContent='Agregar';
+  if(c.dataset.qmcu){$('#qmbox').querySelectorAll(`[data-qmg="${c.dataset.qmcu}"]`).forEach(x=>{x.checked=c.checked;c.checked?qMSel.add(x.dataset.qmp):qMSel.delete(x.dataset.qmp)})}
+  else if(c.dataset.qmp){c.checked?qMSel.add(c.dataset.qmp):qMSel.delete(c.dataset.qmp)}
+  $('#qmcount').textContent=qMSel.size;qExtraCalc()});
+/* ¿ya tiene esa novedad ese día? (para saltearla en la carga a varias) */
+function qYaTiene(pid,f,t){const N=QN.filter(n=>n.personaId===pid&&n.fecha===f);
+  if(['obs','nota'].includes(t))return false;if(t==='tarde')return N.some(n=>n.llegada);if(t==='retiro')return N.some(n=>n.salida);
+  if(HORAS_Q.includes(t))return N.some(n=>+n[t]>0);return N.some(n=>n.estado===t)}
 function rQPersonas(){const t=$('#qt').value,f=$('#qf').value,cus=C.filter(c=>cargaTodas()||c.id===me.cuadrillaId),v=$('#qp').value;
   if(t==='lluvia'){$('#qp').dataset.m='cu';$('#qp').innerHTML='<option value="">Elegir…</option>'+cus.map(c=>`<option value="cu:${esc(c.id)}">${esc(cuNom(c))} (todos los presentes)</option>`).join('')}
   else{$('#qp').dataset.m='';$('#qp').innerHTML='<option value="">Elegir…</option>'+cus.map(c=>`<optgroup label="${esc(cuNom(c))}">${P.filter(p=>p.cuadrillaId===c.id&&enPlantel(p,f)).sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'')).map(p=>`<option value="${esc(p.id)}">${esc((p.apellidos||'')+', '+(p.nombre||''))}</option>`).join('')}</optgroup>`).join('')}
-  $('#qp').value=v;if($('#qp').value!==v)$('#qp').value=''}
+  $('#qp').value=v;if($('#qp').value!==v)$('#qp').value='';rQMulti()}
 function rQuick(){
   const box=$('#iq');if(!box)return;box.hidden=!puede('cargar')&&!puede('ver_novedades');if(box.hidden)return;
   $('#qform').hidden=!puede('cargar');$('#iqt').textContent=puede('cargar')?'Carga rápida de novedades':'Novedades del día';
@@ -2078,8 +2099,8 @@ function extraDe(p,f,entrada,salida){const j=jornadaDe(f),libre=pd(f).getDay()==
   if(totNoc&&!hayNoc)txt+=`. Trabajó ${fmt(totNoc/60,1)} h en la franja nocturna: no llega a más de ${fmt(minN/60,0)} h seguidas, no se paga nocturnidad`;
   return{libre,h,noc:r2(noc),exNoc:r2(exN),txt:txt.endsWith('.')?txt:txt+'.'}}
 let qExtraMano=false;
-function qExtraCalc(){const t=$('#qt').value;if(t!=='extra'||!$('#qsal'))return;const p=per($('#qp').value),f=$('#qf').value,r=extraDe(p,f,$('#qent').value,$('#qsal').value);
-  $('#qcalc').textContent=r.txt;qNoc={noc:r.noc||0,exNoc:r.exNoc||0};if(!qExtraMano)$('#qv').value=r.h==null?'':String(r.h)}
+function qExtraCalc(){const t=$('#qt').value;if(t!=='extra'||!$('#qsal'))return;const p=per(qMulti?[...qMSel][0]:$('#qp').value),f=$('#qf').value,r=extraDe(p,f,$('#qent').value,$('#qsal').value);
+  $('#qcalc').textContent=(qMulti&&qMSel.size>1&&r.txt?'Para cada persona según su jornada. Ej. '+full(p)+': ':'')+r.txt;qNoc={noc:r.noc||0,exNoc:r.exNoc||0};if(!qExtraMano)$('#qv').value=r.h==null?'':String(r.h)}
 let qNoc={noc:0,exNoc:0};
 $('#qx').addEventListener('change',e=>{if(['qsal','qent','qf','qp'].includes(e.target.id))qExtraCalc()});
 $('#qx').addEventListener('input',e=>{if(e.target.id==='qv'){qExtraMano=$('#qv').value!=='';return}if(e.target.id==='qsal'||e.target.id==='qent')qExtraCalc()});
@@ -2089,6 +2110,7 @@ $('#qp').addEventListener('change',()=>{if($('#qt').value==='cubre')rQExtra();qE
 $('#qf').addEventListener('change',()=>{qEdit=null;rQuick();qExtraCalc()});
 $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!puede('cargar'))return;
   if($('#qt').value==='sancion'){const sel=$('#qp').value;sanF={tipo:'obs',pid:sel&&!sel.startsWith('cu:')?sel:'',fecha:$('#qf').value};sTxtMano=false;location.hash='sanciones';show('sanciones');return}
+  if(qMulti&&!Q_SIN_MULTI.includes($('#qt').value))return qGuardarVarias();
   const sel=$('#qp').value,t=$('#qt').value,f=$('#qf').value,qv=$('#qv')?.value?.trim()??'',qv2=$('#qv2')?.value??'',m=$('#qm').value.trim(),nn=t==='nota'?'':$('#qn').value.trim();
   if(!sel)return toast(t==='lluvia'?'Elegí la cuadrilla':'Elegí la persona');const b=$('#qadd');b.disabled=true;
   try{
@@ -2112,6 +2134,26 @@ $('#qform').addEventListener('submit',async e=>{e.preventDefault();if(!db||!pued
     $('#qp').value='';$('#qm').value='';$('#qn').value='';qExtraMano=false;rQExtra();$('#qp').focus();
   }catch(err){toast('No se pudo guardar: '+(err?.message||err?.code||'error'))}
   b.disabled=false});
+async function qGuardarVarias(){const t=$('#qt').value,f=$('#qf').value,qv=$('#qv')?.value?.trim()??'',qv2=$('#qv2')?.value??'',m=$('#qm').value.trim(),nn=t==='nota'?'':$('#qn').value.trim(),b=$('#qadd');
+  const ids=[...qMSel].filter(id=>per(id));if(!ids.length)return toast('Marcá al menos una persona');
+  const salt=[],van=[];for(const id of ids){const a=ausDe(id,f);if((a&&!['obs','nota'].includes(t))||qYaTiene(id,f,t))salt.push(id);else van.push(id)}
+  if(!van.length)return toast('Todas las marcadas ya tienen esa novedad ese día');
+  const firma=t+'|'+f+'|'+van.join(',');if(qMConf!==firma){qMConf=firma;b.textContent=`Confirmar: cargar a ${van.length}${salt.length?` (saltea ${salt.length})`:''}`;
+    if(salt.length)toast('Se saltean porque ya lo tienen ese día: '+salt.map(id=>full(per(id))).join(', '));return}
+  b.disabled=true;let n=0;const sa=$('#qsal')?.value,en=$('#qent')?.value;
+  try{for(const id of van){const p=per(id),c={};
+      if(['fca','fsa','cumple',...RANGO].includes(t)){c.estado=t;if(m)c.motivo=m;if(t==='fca'&&qv!=='')c.aviso=num(qv);if(RANGO.includes(t)&&qv)c.hasta=qv}
+      else if(t==='tarde'){c.llegada=qv;if(m)c.motivo=m}
+      else if(t==='retiro'){c.salida=qv;if(m)c.motivo=m}
+      else if(HORAS_Q.includes(t)){if(t==='extra'){const r=extraDe(p,f,en,sa);c.extra=qExtraMano?num(qv):(r.h||0);c.nocturna=r.noc||null;c.extraNocturna=r.exNoc||null;if(!(c.extra>0)&&!c.nocturna&&!c.extraNocturna){salt.push(id);continue}if(sa)c.extraSalida=sa;if(en)c.extraEntrada=en}else c[t]=num(qv);if(t==='difHoras')c.difCat=qv2;if(m)c.nota=m}
+      else if(t==='obs')c.obs=m;else if(t==='nota')c.nota=m;
+      if(nn)c.nota=[c.nota,nn].filter(Boolean).join(' · ');
+      if(RANGO.includes(t))await db.collection('ausencias').add({personaId:id,tipo:t,desde:f,hasta:qv||null,alta:null,motivo:m,area:p.area,creado:new Date().toISOString(),por:me.id,porNombre:me.nombre||''});
+      await qNueva(id,c,f);n++}
+    avisoCerrado(f);toast(`${QTL[t]}: cargado a ${n} ${n===1?'persona':'personas'}${salt.length?` · salteadas ${salt.length}`:''}`);
+    qMSel.clear();qMConf='';$('#qm').value='';$('#qn').value='';qExtraMano=false;rQExtra()}
+  catch(err){toast(`Se cargaron ${n}; después falló: `+(err?.message||err?.code||'error'))}
+  b.disabled=false}
 $('#qlist').addEventListener('change',e=>{const sel=e.target.closest('[data-qform] select[name=tipo]');if(!sel)return;const f=sel.closest('form');f.querySelectorAll('[data-qfor]').forEach(x=>x.hidden=!x.dataset.qfor.split(' ').includes(sel.value))});
 $('#qlist').addEventListener('submit',async e=>{const f=e.target.closest('[data-qform]');if(!f||!db)return;e.preventDefault();const id=f.dataset.qform,n0=QN.find(x=>x.id===id),v=n=>(f.elements[n]?.value||'').trim();if(!n0)return;
   const t=v('tipo'),it={};for(const k of ['fecha','personaId','cuadrillaId','area','por','porNombre','creado','auto'])if(n0[k]!=null)it[k]=n0[k];
